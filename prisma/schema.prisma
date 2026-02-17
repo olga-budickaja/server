@@ -1,0 +1,156 @@
+// generator client {
+//   provider = "prisma-client-js"
+//   output   = "../generated/prisma/client"
+// }
+
+// datasource db {
+//   provider = "postgresql"
+// }
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/prisma/client"
+  // output   = "./__generated__"
+  engineType = "client"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+
+model User {
+  id        String    @id @default(cuid())
+  name      String    @default("Anonymous")
+  email     String    @unique
+  password  String?
+  picture   String    @default("/uploads/no-avatar.png")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  orders    Order[]
+  favorites Product[]
+  reviews   Review[]
+  stores    Store[]
+
+  @@map("users")
+}
+
+model Store {
+  id          String      @id @default(cuid())
+  title       String
+  description String?
+  slug        String      @unique
+  image       String?
+  userId      String?     @map("user_id")
+  createdAt   DateTime    @default(now()) @map("created_at")
+  updatedAt   DateTime    @updatedAt @map("updated_at")
+  categories  Category[]
+  colors      Color[]
+  orders      OrderItem[]
+  products    Product[]
+  reviews     Review[]
+  user        User?       @relation(fields: [userId], references: [id])
+
+  @@map("stores")
+}
+
+model Product {
+  id          String      @id @default(cuid())
+  title       String
+  description String
+  price       Float
+  images      String[]
+  storeId     String?     @map("store_id")
+  colorId     String?     @map("color_id")
+  categoryId  String?     @map("category_id")
+  userId      String?     @map("user_id")
+  createdAt   DateTime    @default(now()) @map("created_at")
+  updatedAt   DateTime    @updatedAt @map("updated_at")
+  orders      OrderItem[]
+  category    Category?   @relation(fields: [categoryId], references: [id])
+  color       Color?      @relation(fields: [colorId], references: [id])
+  store       Store?      @relation(fields: [storeId], references: [id])
+  user        User?       @relation(fields: [userId], references: [id])
+  reviews     Review[]
+
+  @@map("products")
+}
+
+model Category {
+  id          String    @id @default(cuid())
+  title       String    @unique
+  description String?
+  storeId     String?   @map("store_id")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+  store       Store?    @relation(fields: [storeId], references: [id])
+  products    Product[]
+
+  @@map("categories")
+}
+
+model Color {
+  id        String    @id @default(cuid())
+  name      String    @unique
+  value     String    @unique
+  storeId   String?   @map("store_id")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  store     Store?    @relation(fields: [storeId], references: [id])
+  products  Product[]
+
+  @@map("colors")
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  rating    Int
+  comment   String?
+  productId String?  @map("product_id")
+  userId    String?  @map("user_id")
+  storeId   String?  @map("store_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  product   Product? @relation(fields: [productId], references: [id])
+  store     Store?   @relation(fields: [storeId], references: [id])
+  user      User?    @relation(fields: [userId], references: [id])
+
+  @@map("reviews")
+}
+
+model Order {
+  id        String          @id @default(cuid())
+  status    EnumOrderStatus @default(PENDING)
+  total     Float
+  userId    String?         @map("user_id")
+  createdAt DateTime        @default(now()) @map("created_at")
+  updatedAt DateTime        @updatedAt @map("updated_at")
+  items     OrderItem[]
+  user      User?           @relation(fields: [userId], references: [id])
+
+  @@map("orders")
+}
+
+model OrderItem {
+  id        String   @id @default(cuid())
+  quantity  Int
+  price     Float
+  productId String?  @map("product_id")
+  storeId   String?  @map("store_id")
+  orderId   String?  @map("order_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  order     Order?   @relation(fields: [orderId], references: [id])
+  product   Product? @relation(fields: [productId], references: [id])
+  store     Store?   @relation(fields: [storeId], references: [id])
+
+  @@map("order_items")
+}
+
+enum EnumOrderStatus {
+  PENDING
+  PROCESSING
+  SHIPPED
+  DELIVERED
+  CANCELED
+}

@@ -1,0 +1,21 @@
+{
+	"messages": {
+		"not_found": {
+			"user": "User not found"
+		},
+        "already_exists": {
+            "user": "User already exists"
+        }
+	},
+	"validation": {
+		"required": "This field is required",
+		"email": "Please enter a valid email address",
+		"string": "Value must be a string",
+		"min_length": "This field must be at least {min} characters long",
+		"max_length": "This field must be no more than {max} characters long"
+	},
+	"invalid_token": {
+		"access": "Invalid access token",
+		"refresh": "Invalid refresh token"
+	}
+}
