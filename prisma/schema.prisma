@@ -24,6 +24,7 @@ model User {
   name      String    @default("Anonymous")
   email     String    @unique
   password  String?
+  role      EnumUserRole @default(USER)
   picture   String    @default("/uploads/no-avatar.png")
   createdAt DateTime  @default(now()) @map("created_at")
   updatedAt DateTime  @updatedAt @map("updated_at")
@@ -153,4 +154,11 @@ enum EnumOrderStatus {
   SHIPPED
   DELIVERED
   CANCELED
+}
+
+enum EnumUserRole {
+  USER
+  ADMIN
+  MANAGER
+  CONTENT_MANAGER
 }

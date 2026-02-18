@@ -9,6 +9,13 @@ export class MessagesService {
 		return this.i18n.translate(`messages.not_found.${resource}`, { lang })
 	}
 
+	validationError(field: string, lang: string, args?: Record<string, any>) {
+		return this.i18n.translate(`validation.${field}`, {
+			lang,
+			args
+		})
+	}
+
 	alreadyExists(resource: string, lang: string) {
 		return this.i18n.translate(`messages.already_exists.${resource}`, {
 			lang

@@ -13,9 +13,9 @@ import {
 } from '@nestjs/common'
 import { AuthGuard } from '@nestjs/passport'
 import type { Request, Response } from 'express'
-import { I18n, I18nContext } from 'nestjs-i18n'
 import { MessagesService } from 'src/i18n/messages/messages.service'
 
+import { Lang } from '../i18n/decorators/lang.decorator'
 import { AuthService } from './auth.service'
 import { AuthDto } from './dto/auth.dto'
 
@@ -31,12 +31,12 @@ export class AuthController {
 	@Post('login')
 	async login(
 		@Body() dto: AuthDto,
-		@I18n() i18n: I18nContext,
+		@Lang() lang: string,
 		@Res({ passthrough: true }) res: Response
 	) {
 		const { refreshToken, ...response } = await this.authService.login(
 			dto,
-			i18n.lang
+			lang
 		)
 
 		this.authService.addRefreshTokenToResponce(res, refreshToken)
@@ -49,7 +49,7 @@ export class AuthController {
 	@Post('login/access-token')
 	async getNewToken(
 		@Req() req: Request,
-		@I18n() i18n: I18nContext,
+		@Lang() lang: string,
 		@Res({ passthrough: true }) res: Response
 	) {
 		const refreshTokenFromCookies = req.cookies[
@@ -59,15 +59,12 @@ export class AuthController {
 		if (!refreshTokenFromCookies) {
 			this.authService.removeRefreshTokenFromResponce(res)
 			throw new UnauthorizedException(
-				this.messageService.invalidToken('refresh', i18n.lang)
+				this.messageService.invalidToken('refresh', lang)
 			)
 		}
 
 		const { refreshToken, ...response } =
-			await this.authService.getNewTokens(
-				refreshTokenFromCookies,
-				i18n.lang
-			)
+			await this.authService.getNewTokens(refreshTokenFromCookies, lang)
 
 		this.authService.addRefreshTokenToResponce(res, refreshToken)
 
@@ -79,12 +76,12 @@ export class AuthController {
 	@Post('register')
 	async register(
 		@Body() dto: AuthDto,
-		@I18n() i18n: I18nContext,
+		@Lang() lang: string,
 		@Res({ passthrough: true }) res: Response
 	) {
 		const { refreshToken, ...response } = await this.authService.register(
 			dto,
-			i18n.lang
+			lang
 		)
 
 		this.authService.addRefreshTokenToResponce(res, refreshToken)
@@ -110,12 +107,12 @@ export class AuthController {
 	@UseGuards(AuthGuard('google'))
 	// eslint-disable-next-line @typescript-eslint/no-unused-vars
 	async googleAuthRedirect(
-		@I18n() i18n: I18nContext,
+		@Lang() lang: string,
 		@Req() req: Request,
 		@Res({ passthrough: true }) res: Response
 	) {
 		const { refreshToken, ...response } =
-			await this.authService.validateOAuthLogin(req, i18n.lang)
+			await this.authService.validateOAuthLogin(req, lang)
 
 		this.authService.addRefreshTokenToResponce(res, refreshToken)
 
@@ -125,15 +122,15 @@ export class AuthController {
 	}
 
 	@Get('pinterest/callback')
-	@UseGuards(AuthGuard('google'))
+	@UseGuards(AuthGuard('pinterest'))
 	// eslint-disable-next-line @typescript-eslint/no-unused-vars
 	async pinterestAuthRedirect(
-		@I18n() i18n: I18nContext,
+		@Lang() lang: string,
 		@Req() req: Request,
 		@Res({ passthrough: true }) res: Response
 	) {
 		const { refreshToken, ...response } =
-			await this.authService.validateOAuthLogin(req, i18n.lang)
+			await this.authService.validateOAuthLogin(req, lang)
 
 		this.authService.addRefreshTokenToResponce(res, refreshToken)
 
