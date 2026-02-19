@@ -13,9 +13,9 @@ import {
 } from '@nestjs/common'
 import { AuthGuard } from '@nestjs/passport'
 import type { Request, Response } from 'express'
-import { MessagesService } from 'src/i18n/messages/messages.service'
+import { MessagesService } from 'src/languages/messages/messages.service'
 
-import { Lang } from '../i18n/decorators/lang.decorator'
+import { Lang } from '../languages/decorators/lang.decorator'
 import { AuthService } from './auth.service'
 import { AuthDto } from './dto/auth.dto'
 

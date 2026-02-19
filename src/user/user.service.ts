@@ -7,7 +7,7 @@ import { hash } from 'argon2'
 import { Prisma } from 'generated/prisma/client'
 import { PrismaService } from 'prisma.service'
 import { AuthDto } from 'src/auth/dto/auth.dto'
-import { MessagesService } from 'src/i18n/messages/messages.service'
+import { MessagesService } from 'src/languages/messages/messages.service'
 
 import { UpdateUserDto } from './dto/update-user.dto'
 
@@ -31,6 +31,8 @@ export class UserService {
 		if (!user) {
 			this.notFoundUser(lang)
 		}
+
+		console.log(user)
 		return user
 	}
 

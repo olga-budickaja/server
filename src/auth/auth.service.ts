@@ -8,7 +8,7 @@ import { ConfigService } from '@nestjs/config'
 import { JwtService } from '@nestjs/jwt'
 import type { Request, Response } from 'express'
 import { PrismaService } from 'prisma.service'
-import { MessagesService } from 'src/i18n/messages/messages.service'
+import { MessagesService } from 'src/languages/messages/messages.service'
 import { UserService } from 'src/user/user.service'
 
 import { AuthDto } from './dto/auth.dto'

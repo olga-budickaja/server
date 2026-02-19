@@ -1,0 +1,8 @@
+{
+	"errors": {
+		"no-upload": "Unable to upload file to Cloudinary",
+		"empty-result": "Cloudinary returned an empty result",
+		"no-remove": "Unable to remove file from Cloudinary",
+		"no-media": "Media not found"
+	}
+}

@@ -17,7 +17,7 @@ export class MessagesService {
 	}
 
 	alreadyExists(resource: string, lang: string) {
-		return this.i18n.translate(`messages.already_exists.${resource}`, {
+		return this.i18n.t(`messages.already_exists.${resource}`, {
 			lang
 		})
 	}
@@ -26,5 +26,9 @@ export class MessagesService {
 		return this.i18n.translate(`messages.invalid_token.${resource}`, {
 			lang
 		})
+	}
+
+	uploadError(resource: string, lang: string) {
+		return this.i18n.translate(`upload.errors.${resource}`, { lang })
 	}
 }

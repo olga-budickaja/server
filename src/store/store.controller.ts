@@ -1,7 +1,107 @@
-import { Controller } from '@nestjs/common';
-import { StoreService } from './store.service';
+import {
+	Body,
+	Controller,
+	Delete,
+	Get,
+	HttpCode,
+	Param,
+	Patch,
+	Post,
+	Put,
+	Query,
+	UsePipes,
+	ValidationPipe
+} from '@nestjs/common'
+import { Auth } from 'src/auth/decorators/auth.decorator'
+import { Roles } from 'src/auth/decorators/role.decorstor'
+import { Lang } from 'src/languages/decorators/lang.decorator'
+import { CurrentUser } from 'src/user/decorators/user.decorator'
+
+import { CreateStoreDto } from './dto/create-store.dto'
+import { RemoveStoreStaffDto } from './dto/remove-store-staff.dto'
+import { UpdateStoreDto } from './dto/update-store.dto'
+import { StoreService } from './store.service'
 
 @Controller('store')
 export class StoreController {
-  constructor(private readonly storeService: StoreService) {}
+	constructor(private readonly storeService: StoreService) {}
+
+	// @Auth()
+	// @Get()
+	// async getAll(
+	// 	@CurrentUser('id') userId: string,
+	// 	@Query('page') page: string,
+	// 	@Query('limit') limit: string
+	// ) {
+	// 	const pageNumber = parseInt(page) || 1
+	// 	const limitNumber = parseInt(limit) || 10
+
+	// 	return this.storeService.getAll(userId, pageNumber, limitNumber)
+	// }
+
+	// @Auth()
+	// @Get(':storeId')
+	// async getById(
+	// 	@Param('storeId') storeId: string,
+	// 	@CurrentUser('id') userId: string,
+	// 	@Lang() lang: string
+	// ) {
+	// 	return this.storeService.getById(storeId, userId, lang)
+	// }
+
+	// @UsePipes(new ValidationPipe({ transform: true }))
+	// @HttpCode(201)
+	// @Auth()
+	// @Roles('ADMIN')
+	// @Post()
+	// async create(
+	// 	@Body() dto: CreateStoreDto,
+	// 	@CurrentUser('id') userId: string
+	// ) {
+	// 	return this.storeService.create(userId, dto)
+	// }
+
+	// @UsePipes(new ValidationPipe({ transform: true }))
+	// @HttpCode(201)
+	// @Auth()
+	// @Put('edit/:storeId')
+	// async update(
+	// 	@Param('storeId') storeId: string,
+	// 	@Body() dto: UpdateStoreDto,
+	// 	@CurrentUser('id') userId: string,
+	// 	@Lang() lang: string
+	// ) {
+	// 	return this.storeService.update(storeId, userId, dto, lang)
+	// }
+
+	// @HttpCode(201)
+	// @Auth()
+	// @Delete(':storeId')
+	// async delete(
+	// 	@Param('storeId') storeId: string,
+	// 	@Body() dto: UpdateStoreDto,
+	// 	@CurrentUser('id') userId: string,
+	// 	@Lang() lang: string
+	// ) {
+	// 	return this.storeService.delete(storeId, userId, lang)
+	// }
+
+	// @UsePipes(new ValidationPipe({ transform: true }))
+	// @HttpCode(200)
+	// @Auth()
+	// @Patch(':storeId/remove-staff')
+	// async removeStaff(
+	// 	@Param('storeId') storeId: string,
+	// 	@CurrentUser('id') userId: string,
+	// 	@Lang() lang: string,
+	// 	@Body() dto: RemoveStoreStaffDto
+	// ) {
+	// 	const result = await this.storeService.removeStaff(
+	// 		storeId,
+	// 		userId,
+	// 		dto,
+	// 		lang
+	// 	)
+	// 	return { removed: result.count }
+	// }
 }

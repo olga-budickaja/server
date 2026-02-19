@@ -1,16 +1,6 @@
-// generator client {
-//   provider = "prisma-client-js"
-//   output   = "../generated/prisma/client"
-// }
-
-// datasource db {
-//   provider = "postgresql"
-// }
-
 generator client {
-  provider = "prisma-client-js"
-  output   = "../generated/prisma/client"
-  // output   = "./__generated__"
+  provider   = "prisma-client-js"
+  output     = "../generated/prisma/client"
   engineType = "client"
 }
 
@@ -18,63 +8,192 @@ datasource db {
   provider = "postgresql"
 }
 
-
 model User {
-  id        String    @id @default(cuid())
-  name      String    @default("Anonymous")
-  email     String    @unique
+  id        String       @id @default(cuid())
+  name      String       @default("Anonymous")
+  email     String       @unique
   password  String?
+  picture   String       @default("/uploads/no-avatar.png")
+  createdAt DateTime     @default(now()) @map("created_at")
+  updatedAt DateTime     @updatedAt @map("updated_at")
   role      EnumUserRole @default(USER)
-  picture   String    @default("/uploads/no-avatar.png")
-  createdAt DateTime  @default(now()) @map("created_at")
-  updatedAt DateTime  @updatedAt @map("updated_at")
+  language  String       @default("en")
   orders    Order[]
   favorites Product[]
   reviews   Review[]
+  staff     StoreStaff[]
   stores    Store[]
 
   @@map("users")
 }
 
 model Store {
-  id          String      @id @default(cuid())
-  title       String
-  description String?
-  slug        String      @unique
-  image       String?
-  userId      String?     @map("user_id")
-  createdAt   DateTime    @default(now()) @map("created_at")
-  updatedAt   DateTime    @updatedAt @map("updated_at")
-  categories  Category[]
-  colors      Color[]
-  orders      OrderItem[]
-  products    Product[]
-  reviews     Review[]
-  user        User?       @relation(fields: [userId], references: [id])
+  id             String             @id @default(cuid())
+  slug           String             @unique
+  createdAt      DateTime           @default(now()) @map("created_at")
+  updatedAt      DateTime           @updatedAt @map("updated_at")
+  ownerId        String?            @map("owner_id")
+  baseCurrencyId String?            @map("base_currency_id")
+  categories     Category[]
+  colors         Color[]
+  orders         OrderItem[]
+  products       Product[]
+  reviews        Review[]
+  staffs         StoreStaff[]
+  translations   StoreTranslation[]
+  baseCurrency   Currency?          @relation(fields: [baseCurrencyId], references: [id])
+  owner          User?              @relation(fields: [ownerId], references: [id])
 
   @@map("stores")
 }
 
-model Product {
-  id          String      @id @default(cuid())
+model StoreTranslation {
+  id          String  @id @default(cuid())
+  storeId     String  @map("store_id")
+  language    String
   title       String
-  description String
-  price       Float
-  images      String[]
-  storeId     String?     @map("store_id")
-  colorId     String?     @map("color_id")
-  categoryId  String?     @map("category_id")
-  userId      String?     @map("user_id")
-  createdAt   DateTime    @default(now()) @map("created_at")
-  updatedAt   DateTime    @updatedAt @map("updated_at")
-  orders      OrderItem[]
-  category    Category?   @relation(fields: [categoryId], references: [id])
-  color       Color?      @relation(fields: [colorId], references: [id])
-  store       Store?      @relation(fields: [storeId], references: [id])
-  user        User?       @relation(fields: [userId], references: [id])
-  reviews     Review[]
+  description String?
+  store       Store   @relation(fields: [storeId], references: [id])
+
+  @@unique([storeId, language])
+  @@map("store_translations")
+}
+
+model StoreStaff {
+  id        String   @id @default(cuid())
+  storeId   String
+  userId    String
+  createdAt DateTime @default(now()) @map("created_at")
+  store     Store    @relation(fields: [storeId], references: [id])
+  user      User     @relation(fields: [userId], references: [id])
+
+  @@unique([storeId, userId])
+  @@map("store_staff")
+}
+
+model Product {
+  id           String               @id @default(cuid())
+  storeId      String?              @map("store_id")
+  colorId      String?              @map("color_id")
+  categoryId   String?              @map("category_id")
+  userId       String?              @map("user_id")
+  createdAt    DateTime             @default(now()) @map("created_at")
+  updatedAt    DateTime             @updatedAt @map("updated_at")
+  orders       OrderItem[]
+  prices       ProductPrice[]
+  translations ProductTranslation[]
+  category     Category?            @relation(fields: [categoryId], references: [id])
+  color        Color?               @relation(fields: [colorId], references: [id])
+  store        Store?               @relation(fields: [storeId], references: [id])
+  user         User?                @relation(fields: [userId], references: [id])
+  reviews      Review[]
 
   @@map("products")
+}
+
+model Currency {
+  id          String         @id @default(cuid())
+  code        String         @unique
+  symbol      String
+  isBase      Boolean        @default(false)
+  createdAt   DateTime       @default(now())
+  сreatedAt  DateTime       @default(now()) @map("created_at")
+  updatedAt   DateTime       @updatedAt @map("updated_at")
+  baseRates   ExchangeRate[] @relation("BaseCurrency")
+  targetRates ExchangeRate[] @relation("TargetCurrency")
+  prices      ProductPrice[]
+  stores      Store[]
+
+  @@map("currencies")
+}
+
+model ProductPrice {
+  id           String    @id @default(cuid())
+  productId    String    @map("product_id")
+  storeId      String    @map("store_id")
+  currencyId   String    @map("currency_id")
+  type         PriceType @default(RETAIL)
+  amount       Decimal   @db.Decimal(10, 2)
+  isAuto       Boolean   @default(false)
+  exchangeRate Decimal?  @db.Decimal(18, 8)
+  сreatedAt   DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+  currency     Currency  @relation(fields: [currencyId], references: [id])
+  product      Product   @relation(fields: [productId], references: [id])
+
+  @@unique([productId, storeId, currencyId, type])
+  @@map("product_prices")
+}
+
+model ProductTranslation {
+  id          String   @id @default(cuid())
+  productId   String   @map("product_id")
+  language    String
+  title       String
+  description String?
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  product     Product  @relation(fields: [productId], references: [id])
+
+  @@unique([productId, language])
+  @@map("product_translations")
+}
+
+model ExchangeRate {
+  id               String   @id @default(cuid())
+  baseCurrencyId   String   @map("base_currency_id")
+  targetCurrencyId String   @map("target_currency_id")
+  rate             Decimal  @db.Decimal(18, 8)
+  source           String?
+  createdAt        DateTime @default(now())
+  baseCurrency     Currency @relation("BaseCurrency", fields: [baseCurrencyId], references: [id])
+  targetCurrency   Currency @relation("TargetCurrency", fields: [targetCurrencyId], references: [id])
+
+  @@unique([baseCurrencyId, targetCurrencyId, createdAt])
+  @@map("exchange_rates")
+}
+
+model Media {
+  id           String             @id @default(cuid())
+  objectId     String
+  objectType   ObjectType
+  kind         MediaKind          @default(IMAGE)
+  url          String
+  type         MediaType          @default(GALLERY)
+  order        Int?
+  videoType    VideoType?         @map("video_type")
+  createdAt    DateTime           @default(now()) @map("created_at")
+  updatedAt    DateTime           @updatedAt @map("updated_at")
+  publicId     String             @map("public_id")
+  microdata    MediaMicrodata[]
+  translations MediaTranslation[]
+}
+
+model MediaTranslation {
+  id        String   @id @default(cuid())
+  mediaId   String   @map("media_id")
+  language  String
+  altText   String
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  media     Media    @relation(fields: [mediaId], references: [id])
+
+  @@unique([mediaId, language])
+  @@map("media_translations")
+}
+
+model MediaMicrodata {
+  id        String        @id @default(cuid())
+  mediaId   String        @map("media_id")
+  type      MicrodataType @default(OPEN_GRAPH)
+  width     Int?
+  height    Int?
+  createdAt DateTime      @default(now()) @map("created_at")
+  duration  Int?
+  updatedAt DateTime      @updatedAt @map("updated_at")
+  media     Media         @relation(fields: [mediaId], references: [id])
+
+  @@map("media_microdata")
 }
 
 model Category {
@@ -161,4 +280,41 @@ enum EnumUserRole {
   ADMIN
   MANAGER
   CONTENT_MANAGER
+}
+
+enum PriceType {
+  RETAIL
+  WHOLESALE
+  SALE
+  SPECIAL
+}
+
+enum ObjectType {
+  STORE
+  PRODUCT
+  CATEGORY
+}
+
+enum MediaType {
+  LOGO
+  PREVIEW
+  ICON
+  GALLERY
+}
+
+enum MicrodataType {
+  OPEN_GRAPH
+  TWITTER_CARD
+  SCHEMA_ORG
+}
+
+enum MediaKind {
+  IMAGE
+  VIDEO
+}
+
+enum VideoType {
+  YOUTUBE
+  TIKTOK
+  LOCAL
 }

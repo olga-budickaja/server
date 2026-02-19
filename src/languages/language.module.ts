@@ -24,7 +24,8 @@ import { join } from 'path'
 					configService.get<string>('FALLBACK_LANGUAGE') || 'en',
 				loaderOptions: {
 					path: join(__dirname, '../../i18n/'),
-					watch: true
+					watch: true,
+					filePattern: '*/*.json'
 				}
 			}),
 			inject: [ConfigService]
