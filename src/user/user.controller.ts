@@ -1,5 +1,6 @@
-import { Controller, Get, Param, Patch } from '@nestjs/common'
+import { Controller, Get, Param, Patch, Query } from '@nestjs/common'
 import { Auth } from 'src/auth/decorators/auth.decorator'
+import { Roles } from 'src/auth/decorators/role.decorstor'
 import { Lang } from 'src/languages/decorators/lang.decorator'
 
 import { CurrentUser } from './decorators/user.decorator'
@@ -8,6 +9,16 @@ import { UserService } from './user.service'
 @Controller('users')
 export class UserController {
 	constructor(private readonly userService: UserService) {}
+
+	@Auth()
+	@Roles('ADMIN', 'MANAGER')
+	@Get()
+	async getUsers(
+		@Query('page') page?: number,
+		@Query('limit') limit?: number
+	) {
+		return this.userService.findAll({ page, limit })
+	}
 
 	@Auth()
 	@Get('profile')

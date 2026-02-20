@@ -69,8 +69,9 @@ export class AuthService {
 		const user = await this.userService.getById(result.id, lang)
 
 		if (!user) {
-			const message = this.messagesService.notFound('user', lang)
-			throw new NotFoundException(message)
+			throw new UnauthorizedException(
+				this.messagesService.invalidToken('refresh', lang)
+			)
 		}
 
 		const tokens = this.issueTokens(user.id)

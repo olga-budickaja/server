@@ -29,7 +29,6 @@ model User {
 
 model Store {
   id             String             @id @default(cuid())
-  slug           String             @unique
   createdAt      DateTime           @default(now()) @map("created_at")
   updatedAt      DateTime           @updatedAt @map("updated_at")
   ownerId        String?            @map("owner_id")
@@ -43,20 +42,44 @@ model Store {
   translations   StoreTranslation[]
   baseCurrency   Currency?          @relation(fields: [baseCurrencyId], references: [id])
   owner          User?              @relation(fields: [ownerId], references: [id])
+  seo            StoreSeo?
 
   @@map("stores")
 }
 
 model StoreTranslation {
-  id          String  @id @default(cuid())
-  storeId     String  @map("store_id")
-  language    String
+  id          String       @id @default(cuid())
+  storeId     String       @map("store_id")
+  language    EnumLanguage
   title       String
   description String?
-  store       Store   @relation(fields: [storeId], references: [id])
+  store       Store        @relation(fields: [storeId], references: [id])
+  slug        String             @unique
 
   @@unique([storeId, language])
   @@map("store_translations")
+}
+
+model StoreSeo {
+  id      String @id @default(uuid())
+  storeId String @unique
+  store   Store  @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  metaTitle       String? @db.VarChar(255)
+  metaDescription String? @db.VarChar(500)
+  keywords        String? @db.VarChar(500)
+
+  ogTitle       String? @db.VarChar(255)
+  ogDescription String? @db.VarChar(500)
+  ogImage       String? @db.VarChar(500)
+
+  canonical String? @db.VarChar(500)
+  robots    String? @db.VarChar(100)
+
+  jsonLd Json?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 model StoreStaff {
@@ -87,20 +110,20 @@ model Product {
   store        Store?               @relation(fields: [storeId], references: [id])
   user         User?                @relation(fields: [userId], references: [id])
   reviews      Review[]
+  seo          ProductSeo?
 
   @@map("products")
 }
 
 model Currency {
-  id          String         @id @default(cuid())
-  code        String         @unique
+  id          String           @id @default(cuid())
+  code        EnumCurrencyCode @unique
   symbol      String
-  isBase      Boolean        @default(false)
-  createdAt   DateTime       @default(now())
-  сreatedAt  DateTime       @default(now()) @map("created_at")
-  updatedAt   DateTime       @updatedAt @map("updated_at")
-  baseRates   ExchangeRate[] @relation("BaseCurrency")
-  targetRates ExchangeRate[] @relation("TargetCurrency")
+  isBase      Boolean          @default(false)
+  сreatedAt  DateTime         @default(now()) @map("created_at")
+  updatedAt   DateTime         @updatedAt @map("updated_at")
+  baseRates   ExchangeRate[]   @relation("BaseCurrency")
+  targetRates ExchangeRate[]   @relation("TargetCurrency")
   prices      ProductPrice[]
   stores      Store[]
 
@@ -126,17 +149,40 @@ model ProductPrice {
 }
 
 model ProductTranslation {
-  id          String   @id @default(cuid())
-  productId   String   @map("product_id")
-  language    String
+  id          String       @id @default(cuid())
+  productId   String       @map("product_id")
+  language    EnumLanguage
   title       String
+  slug        String             @unique
   description String?
-  createdAt   DateTime @default(now()) @map("created_at")
-  updatedAt   DateTime @updatedAt @map("updated_at")
-  product     Product  @relation(fields: [productId], references: [id])
+  createdAt   DateTime     @default(now()) @map("created_at")
+  updatedAt   DateTime     @updatedAt @map("updated_at")
+  product     Product      @relation(fields: [productId], references: [id])
 
   @@unique([productId, language])
   @@map("product_translations")
+}
+
+model ProductSeo {
+  id        String  @id @default(uuid())
+  productId String  @unique
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  metaTitle       String? @db.VarChar(255)
+  metaDescription String? @db.VarChar(500)
+  keywords        String? @db.VarChar(500)
+
+  ogTitle       String? @db.VarChar(255)
+  ogDescription String? @db.VarChar(500)
+  ogImage       String? @db.VarChar(500)
+
+  canonical String? @db.VarChar(500)
+  robots    String? @db.VarChar(100)
+
+  jsonLd Json?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 model ExchangeRate {
@@ -170,13 +216,13 @@ model Media {
 }
 
 model MediaTranslation {
-  id        String   @id @default(cuid())
-  mediaId   String   @map("media_id")
-  language  String
+  id        String       @id @default(cuid())
+  mediaId   String       @map("media_id")
+  language  EnumLanguage
   altText   String
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
-  media     Media    @relation(fields: [mediaId], references: [id])
+  createdAt DateTime     @default(now()) @map("created_at")
+  updatedAt DateTime     @updatedAt @map("updated_at")
+  media     Media        @relation(fields: [mediaId], references: [id])
 
   @@unique([mediaId, language])
   @@map("media_translations")
@@ -197,16 +243,53 @@ model MediaMicrodata {
 }
 
 model Category {
-  id          String    @id @default(cuid())
-  title       String    @unique
-  description String?
-  storeId     String?   @map("store_id")
-  createdAt   DateTime  @default(now()) @map("created_at")
-  updatedAt   DateTime  @updatedAt @map("updated_at")
-  store       Store?    @relation(fields: [storeId], references: [id])
-  products    Product[]
+  id           String                @id @default(cuid())
+  translations CategoryTranslation[]
+  storeId      String?               @map("store_id")
+  slug         String                @unique
+  createdAt    DateTime              @default(now()) @map("created_at")
+  updatedAt    DateTime              @updatedAt @map("updated_at")
+  store        Store?                @relation(fields: [storeId], references: [id])
+  products     Product[]
+  seo          CategorySeo?
 
   @@map("categories")
+}
+
+model CategoryTranslation {
+  id          String       @id @default(cuid())
+  categoryId  String       @map("category_id")
+  language    EnumLanguage
+  title       String
+  description String?
+  createdAt   DateTime     @default(now()) @map("created_at")
+  updatedAt   DateTime     @updatedAt @map("updated_at")
+  category    Category     @relation(fields: [categoryId], references: [id])
+
+  @@unique([categoryId, language])
+  @@map("category_translations")
+}
+
+model CategorySeo {
+  id         String   @id @default(uuid())
+  categoryId String   @unique
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  metaTitle       String? @db.VarChar(255)
+  metaDescription String? @db.VarChar(500)
+  keywords        String? @db.VarChar(500)
+
+  ogTitle       String? @db.VarChar(255)
+  ogDescription String? @db.VarChar(500)
+  ogImage       String? @db.VarChar(500)
+
+  canonical String? @db.VarChar(500)
+  robots    String? @db.VarChar(100)
+
+  jsonLd Json?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 model Color {
@@ -280,6 +363,21 @@ enum EnumUserRole {
   ADMIN
   MANAGER
   CONTENT_MANAGER
+}
+
+enum EnumLanguage {
+  EN
+  UA
+  RU
+  DE
+}
+
+enum EnumCurrencyCode {
+  USD
+  EUR
+  UAH
+  GBP
+  PLN
 }
 
 enum PriceType {

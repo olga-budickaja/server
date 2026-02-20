@@ -63,11 +63,20 @@ export class AuthController {
 			)
 		}
 
-		const { refreshToken, ...response } =
-			await this.authService.getNewTokens(refreshTokenFromCookies, lang)
+		const tokens = await this.authService.getNewTokens(
+			refreshTokenFromCookies,
+			lang
+		)
 
+		if (!tokens) {
+			this.authService.removeRefreshTokenFromResponce(res)
+			throw new UnauthorizedException(
+				this.messageService.invalidToken('refresh', lang)
+			)
+		}
+
+		const { refreshToken, ...response } = tokens
 		this.authService.addRefreshTokenToResponce(res, refreshToken)
-
 		return response
 	}
 

@@ -1,26 +1,15 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import { PrismaService } from 'prisma.service';
-import { MessagesService } from 'src/languages/messages/messages.service';
-import { createSlug } from 'src/utils/slugify';
+import {
+	BadRequestException,
+	Injectable,
+	NotFoundException
+} from '@nestjs/common'
+import { PrismaService } from 'prisma.service'
+import { MessagesService } from 'src/languages/messages/messages.service'
+import { createSlug } from 'src/utils/slugify'
 
-
-
-import { CreateStoreDto } from './dto/create-store.dto';
-import { RemoveStoreStaffDto } from './dto/remove-store-staff.dto';
-import { UpdateStoreDto } from './dto/update-store.dto';
-
-
-
-
-
-
-
-
-
-
-
-
-
+import { CreateStoreDto } from './dto/create-store.dto'
+import { RemoveStoreStaffDto } from './dto/remove-store-staff.dto'
+import { UpdateStoreDto } from './dto/update-store.dto'
 
 @Injectable()
 export class StoreService {
@@ -45,7 +34,8 @@ export class StoreService {
 					include: {
 						user: true
 					}
-				}
+				},
+				translations: true
 			},
 			skip,
 			take: limit,
@@ -57,13 +47,22 @@ export class StoreService {
 		const media = await this.prisma.media.findMany({
 			where: {
 				objectId: { in: storeIds },
-				objectType: 'STORE'
+				objectType: 'STORE',
+				type: 'PREVIEW'
 			}
 		})
 
-		const storesWithImages = stores.map(store => ({
+		const previewMap = new Map<string, (typeof media)[number]>()
+
+		for (const m of media) {
+			if (!previewMap.has(m.objectId)) {
+				previewMap.set(m.objectId, m)
+			}
+		}
+
+		const storesWithPreview = stores.map(store => ({
 			...store,
-			images: media.filter(m => m.objectId === store.id)
+			preview: previewMap.get(store.id) ?? null
 		}))
 
 		const total = await this.prisma.store.count({
@@ -77,7 +76,7 @@ export class StoreService {
 		})
 
 		return {
-			data: storesWithImages,
+			data: storesWithPreview,
 			meta: {
 				total,
 				page,
@@ -102,13 +101,15 @@ export class StoreService {
 					include: {
 						user: true
 					}
-				}
+				},
+				seo: true,
+				translations: true
 			}
 		})
 
 		if (!store) {
 			throw new NotFoundException(
-				this.messageService.notFound('messages.not_found.store', lang)
+				this.messageService.notFound('store', lang)
 			)
 		}
 
@@ -116,6 +117,10 @@ export class StoreService {
 			where: {
 				objectId: storeId,
 				objectType: 'STORE'
+			},
+			include: {
+				translations: true,
+				microdata: true
 			},
 			orderBy: {
 				order: 'asc'
@@ -125,76 +130,151 @@ export class StoreService {
 		return { ...store, medias }
 	}
 
-	// async create(userId: string, dto: CreateStoreDto) {
-	// 	const slug = await this.generateUniqueSlug(dto.title)
-	// 	return this.prisma.store.create({
-	// 		data: {
-	// 			title: dto.title,
-	// 			slug,
-	// 			ownerId: userId
-	// 		}
-	// 	})
-	// }
+	async create(dto: CreateStoreDto, ownerId: string, lang: string = 'en') {
+		if (!dto.translations || dto.translations.length === 0) {
+			const message = this.messageService.required('slug', lang)
+			throw new BadRequestException(message)
+		}
 
-	// async update(
-	// 	storeId: string,
-	// 	userId: string,
-	// 	dto: UpdateStoreDto,
-	// 	lang: string
-	// ) {
-	// 	await this.getById(storeId, userId, lang)
-	// 	return this.prisma.store.update({
-	// 		where: {
-	// 			id: storeId,
-	// 			ownerId: userId
-	// 		},
-	// 		data: {
-	// 			title: dto.title,
-	// 			description: dto.description,
-	// 			ownerId: dto.ownerId,
-	// 			staffs: {
-	// 				createMany: {
-	// 					data: (dto.staffIds ?? []).map(userId => ({
-	// 						userId,
-	// 						storeId
-	// 					})),
-	// 					skipDuplicates: true
-	// 				}
-	// 			}
-	// 		}
-	// 	})
-	// }
+		const slugs = await this.generateUniqueSlug(
+			dto.translations.map(t => t.title)
+		)
 
-	// async removeStaff(
-	// 	storeId: string,
-	// 	userId: string,
-	// 	dto: RemoveStoreStaffDto,
-	// 	lang: string
-	// ) {
-	// 	await this.getById(storeId, userId, lang)
-	// 	return this.prisma.storeStaff.deleteMany({
-	// 		where: {
-	// 			storeId,
-	// 			userId: { in: dto.userIds }
-	// 		}
-	// 	})
-	// }
+		return this.prisma.store.create({
+			data: {
+				ownerId,
+				translations: dto.translations
+					? {
+							create: dto.translations.map((t, i) => ({
+								language: t.language,
+								title: t.title,
+								description: t.description,
+								slug: slugs[i]
+							}))
+						}
+					: undefined
+			},
+			include: {
+				translations: true
+			}
+		})
+	}
 
-	// async delete(storeId: string, ownerId: string, lang: string) {
-	// 	await this.getById(storeId, ownerId, lang)
-	// 	return this.prisma.store.delete({
-	// 		where: { id: storeId, ownerId }
-	// 	})
-	// }
+	async update(
+		userId: string,
+		storeId: string,
+		dto: UpdateStoreDto,
+		lang: string = 'en'
+	) {
+		await this.getById(storeId, userId, lang)
 
-	// private async generateUniqueSlug(title: string) {
-	// 	let slug = createSlug(title)
-	// 	let counter = 1
+		const translationsData = dto.translations
+			? await Promise.all(
+					dto.translations.map(async t => {
+						const [slug] = await this.generateUniqueSlug([t.title])
+						return {
+							language: t.language,
+							title: t.title,
+							description: t.description,
+							slug
+						}
+					})
+				)
+			: []
 
-	// 	while (await this.prisma.store.findUnique({ where: { slug } })) {
-	// 		slug = `${createSlug(title)}_${counter++}`
-	// 	}
+		const updatedStore = await this.prisma.store.update({
+			where: { id: storeId },
+			data: {
+				ownerId: dto.ownerId,
+				baseCurrencyId: dto.baseCurrencyId,
+				translations: dto.translations
+					? {
+							deleteMany: {},
+							create: translationsData
+						}
+					: undefined
+			},
+			include: {
+				translations: true,
+				staffs: true
+			}
+		})
 
-	// 	return slug
-	// }
+		return updatedStore
+	}
+
+	async addStaff(
+		storeId: string,
+		userId: string,
+		dto: { userIds: string[] },
+		lang: string
+	) {
+		await this.getById(storeId, userId, lang)
+
+		if (!dto.userIds?.length) {
+			const message = this.messageService.notFound('staffs', lang)
+			throw new BadRequestException(message)
+		}
+
+		const createData = dto.userIds.map(id => ({
+			storeId,
+			userId: id
+		}))
+
+		return this.prisma.storeStaff.createMany({
+			data: createData,
+			skipDuplicates: true
+		})
+	}
+
+	async removeStaff(
+		storeId: string,
+		userId: string,
+		dto: RemoveStoreStaffDto,
+		lang: string
+	) {
+		await this.getById(storeId, userId, lang)
+		return this.prisma.storeStaff.deleteMany({
+			where: {
+				storeId,
+				userId: { in: dto.userIds }
+			}
+		})
+	}
+
+	async delete(storeId: string, ownerId: string, lang: string) {
+		await this.getById(storeId, ownerId, lang)
+
+		await this.prisma.storeTranslation.deleteMany({
+			where: {
+				storeId
+			}
+		})
+		return this.prisma.store.delete({
+			where: { id: storeId, ownerId }
+		})
+	}
+
+	private async generateUniqueSlug(titles: string[]): Promise<string[]> {
+		const slugs: string[] = []
+
+		for (const title of titles) {
+			const baseSlug = createSlug(title)
+			let slug = baseSlug
+			let count = 1
+
+			while (
+				await this.prisma.store.findFirst({
+					where: { translations: { some: { slug } } }
+				})
+			) {
+				slug = `${baseSlug}-${count}`
+				count++
+			}
+
+			slugs.push(slug)
+		}
+
+		return slugs
+	}
 }

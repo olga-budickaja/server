@@ -11,9 +11,14 @@ import { CloudinaryModule } from './library/cloudinary/cloudinary.module'
 import { MediaModule } from './media/media.module'
 import { OrderModule } from './order/order.module'
 import { ProductModule } from './product/product.module'
+import { CategorySeoModule } from './seo/category-seo/category-seo.module'
+import { ProductSeoModule } from './seo/product-seo/product-seo.module'
+import { StoreSeoModule } from './seo/store-seo/store-seo.module'
 import { StatisticsModule } from './statistics/statistics.module'
 import { StoreModule } from './store/store.module'
 import { UserModule } from './user/user.module'
+import { CurrencyModule } from './currency/currency.module';
+import { ExchangeRateModule } from './exchange-rate/exchange-rate.module';
 
 @Module({
 	imports: [
@@ -30,7 +35,12 @@ import { UserModule } from './user/user.module'
 		StatisticsModule,
 		ProductModule,
 		CloudinaryModule,
-		MediaModule
+		MediaModule,
+		StoreSeoModule,
+		ProductSeoModule,
+		CategorySeoModule,
+		CurrencyModule,
+		ExchangeRateModule
 	]
 })
 export class AppModule {}

@@ -1,22 +1,24 @@
-import { IsArray, IsOptional, IsString, MaxLength } from 'class-validator'
+import { Type } from 'class-transformer'
+import { IsOptional, IsString, ValidateNested } from 'class-validator'
 import { i18nValidationMessage } from 'nestjs-i18n'
 
-import { CreateStoreDto } from './create-store.dto'
+import { StoreTranslationDto } from './create-store.dto'
 
-export class UpdateStoreDto extends CreateStoreDto {
-	@IsOptional()
-	@IsString({ message: i18nValidationMessage('validation.string') })
-	@MaxLength(190, {
-		message: i18nValidationMessage('validation.max_length', { max: 190 })
-	})
-	description?: string
-
+export class UpdateStoreDto {
 	@IsOptional()
 	@IsString({ message: i18nValidationMessage('validation.string') })
 	ownerId?: string
 
 	@IsOptional()
-	@IsArray()
-	@IsString({ each: true })
-	staffIds?: string[]
+	@IsString({ message: i18nValidationMessage('validation.string') })
+	slug?: string
+
+	@IsOptional()
+	@ValidateNested({ each: true })
+	@Type(() => StoreTranslationDto)
+	translations?: StoreTranslationDto[]
+
+	@IsOptional()
+	@IsString()
+	baseCurrencyId?: string
 }

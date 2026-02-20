@@ -22,86 +22,108 @@ import { RemoveStoreStaffDto } from './dto/remove-store-staff.dto'
 import { UpdateStoreDto } from './dto/update-store.dto'
 import { StoreService } from './store.service'
 
-@Controller('store')
+@Controller('stores')
 export class StoreController {
 	constructor(private readonly storeService: StoreService) {}
 
-	// @Auth()
-	// @Get()
-	// async getAll(
-	// 	@CurrentUser('id') userId: string,
-	// 	@Query('page') page: string,
-	// 	@Query('limit') limit: string
-	// ) {
-	// 	const pageNumber = parseInt(page) || 1
-	// 	const limitNumber = parseInt(limit) || 10
+	@Auth()
+	@Get()
+	async getAll(
+		@CurrentUser('id') userId: string,
+		@Query('page') page: string,
+		@Query('limit') limit: string
+	) {
+		const pageNumber = parseInt(page) || 1
+		const limitNumber = parseInt(limit) || 10
 
-	// 	return this.storeService.getAll(userId, pageNumber, limitNumber)
-	// }
+		return this.storeService.getAll(userId, pageNumber, limitNumber)
+	}
 
-	// @Auth()
-	// @Get(':storeId')
-	// async getById(
-	// 	@Param('storeId') storeId: string,
-	// 	@CurrentUser('id') userId: string,
-	// 	@Lang() lang: string
-	// ) {
-	// 	return this.storeService.getById(storeId, userId, lang)
-	// }
+	@Auth()
+	@Get(':storeId')
+	async getById(
+		@Param('storeId') storeId: string,
+		@CurrentUser('id') userId: string,
+		@Lang() lang: string
+	) {
+		return this.storeService.getById(storeId, userId, lang)
+	}
 
-	// @UsePipes(new ValidationPipe({ transform: true }))
-	// @HttpCode(201)
-	// @Auth()
-	// @Roles('ADMIN')
-	// @Post()
-	// async create(
-	// 	@Body() dto: CreateStoreDto,
-	// 	@CurrentUser('id') userId: string
-	// ) {
-	// 	return this.storeService.create(userId, dto)
-	// }
+	@UsePipes(new ValidationPipe({ transform: true }))
+	@HttpCode(201)
+	@Auth()
+	@Roles('ADMIN')
+	@Post()
+	async create(
+		@Body() dto: CreateStoreDto,
+		@CurrentUser('id') userId: string,
+		@Lang() lang: string
+	) {
+		return this.storeService.create(dto, userId, lang)
+	}
 
-	// @UsePipes(new ValidationPipe({ transform: true }))
-	// @HttpCode(201)
-	// @Auth()
-	// @Put('edit/:storeId')
-	// async update(
-	// 	@Param('storeId') storeId: string,
-	// 	@Body() dto: UpdateStoreDto,
-	// 	@CurrentUser('id') userId: string,
-	// 	@Lang() lang: string
-	// ) {
-	// 	return this.storeService.update(storeId, userId, dto, lang)
-	// }
+	@UsePipes(new ValidationPipe({ transform: true }))
+	@HttpCode(201)
+	@Auth()
+	@Put('edit/:storeId')
+	async update(
+		@Param('storeId') storeId: string,
+		@Body() dto: UpdateStoreDto,
+		@CurrentUser('id') userId: string,
+		@Lang() lang: string
+	) {
+		return this.storeService.update(userId, storeId, dto, lang)
+	}
 
-	// @HttpCode(201)
-	// @Auth()
-	// @Delete(':storeId')
-	// async delete(
-	// 	@Param('storeId') storeId: string,
-	// 	@Body() dto: UpdateStoreDto,
-	// 	@CurrentUser('id') userId: string,
-	// 	@Lang() lang: string
-	// ) {
-	// 	return this.storeService.delete(storeId, userId, lang)
-	// }
+	@HttpCode(204)
+	@Auth()
+	@Delete('delete/:storeId')
+	async delete(
+		@Param('storeId') storeId: string,
+		@Body() dto: UpdateStoreDto,
+		@CurrentUser('id') userId: string,
+		@Lang() lang: string
+	) {
+		return this.storeService.delete(storeId, userId, lang)
+	}
 
-	// @UsePipes(new ValidationPipe({ transform: true }))
-	// @HttpCode(200)
-	// @Auth()
-	// @Patch(':storeId/remove-staff')
-	// async removeStaff(
-	// 	@Param('storeId') storeId: string,
-	// 	@CurrentUser('id') userId: string,
-	// 	@Lang() lang: string,
-	// 	@Body() dto: RemoveStoreStaffDto
-	// ) {
-	// 	const result = await this.storeService.removeStaff(
-	// 		storeId,
-	// 		userId,
-	// 		dto,
-	// 		lang
-	// 	)
-	// 	return { removed: result.count }
-	// }
+	@UsePipes(new ValidationPipe({ transform: true }))
+	@HttpCode(200)
+	@Auth()
+	@Roles('ADMIN')
+	@Patch(':storeId/add-staff')
+	async addStaff(
+		@Param('storeId') storeId: string,
+		@CurrentUser('id') userId: string,
+		@Lang() lang: string,
+		@Body() dto: RemoveStoreStaffDto
+	) {
+		const result = await this.storeService.addStaff(
+			storeId,
+			userId,
+			dto,
+			lang
+		)
+		return { added: result.count }
+	}
+
+	@UsePipes(new ValidationPipe({ transform: true }))
+	@HttpCode(200)
+	@Auth()
+	@Roles('ADMIN')
+	@Patch(':storeId/remove-staff')
+	async removeStaff(
+		@Param('storeId') storeId: string,
+		@CurrentUser('id') userId: string,
+		@Lang() lang: string,
+		@Body() dto: RemoveStoreStaffDto
+	) {
+		const result = await this.storeService.removeStaff(
+			storeId,
+			userId,
+			dto,
+			lang
+		)
+		return { removed: result.count }
+	}
 }

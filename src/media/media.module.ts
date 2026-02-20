@@ -9,6 +9,7 @@ import { MediaService } from './media.service'
 @Module({
 	imports: [CloudinaryModule],
 	controllers: [MediaController],
-	providers: [MediaService, PrismaService, MessagesService]
+	providers: [MediaService, PrismaService, MessagesService],
+	exports: [MediaService]
 })
 export class MediaModule {}

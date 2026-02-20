@@ -22,6 +22,10 @@ export class MessagesService {
 		})
 	}
 
+	required(resource: string, lang: string) {
+		return this.i18n.translate(`messages.required.${resource}`, { lang })
+	}
+
 	invalidToken(resource: string, lang: string) {
 		return this.i18n.translate(`messages.invalid_token.${resource}`, {
 			lang

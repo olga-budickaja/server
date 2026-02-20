@@ -28,8 +28,11 @@ export class MediaController {
 	uploadOne(
 		@UploadedFile()
 		file: Express.Multer.File,
-		@Body('objectId') dto: UploadMediaDto
+		@Body() dto: UploadMediaDto
 	) {
+		console.log('FILE:', file)
+		console.log('DTO:', dto)
+
 		return this.mediaService.uploadOne(file, dto)
 	}
 
@@ -39,7 +42,7 @@ export class MediaController {
 	@UseInterceptors(FilesInterceptor('files', 10, uploadOptions))
 	uploadMany(
 		@UploadedFiles() files: Express.Multer.File[],
-		@Body('objectId') dto: UploadMediaDto
+		@Body() dto: UploadMediaDto
 	) {
 		return this.mediaService.uploadMany(files, dto)
 	}

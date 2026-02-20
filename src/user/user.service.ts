@@ -3,13 +3,14 @@ import {
 	Injectable,
 	NotFoundException
 } from '@nestjs/common'
+import { Prisma, User } from '@prisma/client'
 import { hash } from 'argon2'
-import { Prisma } from 'generated/prisma/client'
 import { PrismaService } from 'prisma.service'
 import { AuthDto } from 'src/auth/dto/auth.dto'
 import { MessagesService } from 'src/languages/messages/messages.service'
 
 import { UpdateUserDto } from './dto/update-user.dto'
+import { PaginatedResult, PaginationParams } from './types/pagination.type'
 
 @Injectable()
 export class UserService {
@@ -47,8 +48,25 @@ export class UserService {
 		return user
 	}
 
-	async findAll() {
-		return this.prisma.user.findMany()
+	async findAll(
+		params: PaginationParams = {}
+	): Promise<PaginatedResult<User>> {
+		const page = params.page && params.page > 0 ? params.page : 1
+		const limit = params.limit && params.limit > 0 ? params.limit : 10
+		const skip = (page - 1) * limit
+
+		const [data, total] = await this.prisma.$transaction([
+			this.prisma.user.findMany({
+				skip,
+				take: limit,
+				orderBy: { createdAt: 'desc' }
+			}),
+			this.prisma.user.count()
+		])
+
+		const totalPages = Math.ceil(total / limit)
+
+		return { data, total, page, limit, totalPages }
 	}
 
 	async toggleFavorite(productId: string, userId: string, lang: string) {

@@ -1,11 +1,34 @@
-import { MediaType, MicrodataType, ObjectType, VideoType } from '@prisma/client'
+import {
+	EnumLanguage,
+	MediaType,
+	MicrodataType,
+	ObjectType,
+	VideoType
+} from '@prisma/client'
+import { Type } from 'class-transformer'
 import {
 	IsEnum,
 	IsInt,
 	IsNotEmpty,
 	IsOptional,
-	IsString
+	IsString,
+	Max,
+	MaxLength,
+	Min,
+	ValidateNested
 } from 'class-validator'
+import { i18nValidationMessage } from 'nestjs-i18n'
+
+export class MediaTranslationDto {
+	@IsEnum(EnumLanguage)
+	language: EnumLanguage
+
+	@IsString({ message: i18nValidationMessage('validation.string') })
+	@MaxLength(60, {
+		message: i18nValidationMessage('validation.max_length', { max: 60 })
+	})
+	altText: string
+}
 
 export class UploadMediaDto {
 	@IsString()
@@ -34,6 +57,8 @@ export class UploadMediaDto {
 
 	@IsInt()
 	@IsOptional()
+	@Min(1)
+	@Max(10000)
 	width?: number
 
 	@IsInt()
@@ -45,5 +70,7 @@ export class UploadMediaDto {
 	duration?: number
 
 	@IsOptional()
-	translations?: { language: string; altText: string }[]
+	@ValidateNested({ each: true })
+	@Type(() => MediaTranslationDto)
+	translations?: MediaTranslationDto[]
 }

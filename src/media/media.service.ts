@@ -15,62 +15,67 @@ export class MediaService {
 	) {}
 
 	async uploadOne(file: Express.Multer.File, dto: UploadMediaDto) {
-		const {
-			objectId,
-			objectType,
-			type,
-			order,
-			videoType,
-			microdataType,
-			width,
-			height,
-			duration,
-			translations
-		} = dto
-
-		const key = `${objectType}/${objectId}/${Date.now()}`
-		const result = await this.cloudinary.upload(
-			file.buffer,
-			key,
-			file.mimetype
-		)
-
-		return this.prisma.media.create({
-			data: {
+		try {
+			const {
 				objectId,
 				objectType,
-				publicId: result.public_id,
-				url: result.secure_url,
-				kind: file.mimetype.startsWith('video') ? 'VIDEO' : 'IMAGE',
-				type: type ?? MediaType.GALLERY,
-				order: order ?? null,
-				videoType: file.mimetype.startsWith('video')
-					? (videoType ?? VideoType.LOCAL)
-					: null,
+				type,
+				order,
+				videoType,
+				microdataType,
+				width,
+				height,
+				duration,
+				translations
+			} = dto
 
-				microdata: {
-					create: {
-						type: microdataType ?? MicrodataType.OPEN_GRAPH,
-						width: width ?? null,
-						height: height ?? null,
-						duration: duration ?? null
-					}
-				},
+			const key = `${objectType}/${objectId}/${Date.now()}`
+			const result = await this.cloudinary.upload(
+				file.buffer,
+				key,
+				file.mimetype
+			)
 
-				translations: translations
-					? {
-							create: translations.map(t => ({
-								language: t.language,
-								altText: t.altText
-							}))
+			return this.prisma.media.create({
+				data: {
+					objectId,
+					objectType,
+					publicId: result.public_id,
+					url: result.secure_url,
+					kind: file.mimetype.startsWith('video') ? 'VIDEO' : 'IMAGE',
+					type: type ?? MediaType.GALLERY,
+					order: order ?? null,
+					videoType: file.mimetype.startsWith('video')
+						? (videoType ?? VideoType.LOCAL)
+						: null,
+
+					microdata: {
+						create: {
+							type: microdataType ?? MicrodataType.OPEN_GRAPH,
+							width: width ?? null,
+							height: height ?? null,
+							duration: duration ?? null
 						}
-					: undefined
-			},
-			include: {
-				microdata: true,
-				translations: true
-			}
-		})
+					},
+
+					translations: translations
+						? {
+								create: translations.map(t => ({
+									language: t.language,
+									altText: t.altText
+								}))
+							}
+						: undefined
+				},
+				include: {
+					microdata: true,
+					translations: true
+				}
+			})
+		} catch (error) {
+			console.error('UPLOAD ERROR:', error)
+			throw error
+		}
 	}
 
 	async uploadMany(files: Express.Multer.File[], dto: UploadMediaDto) {
@@ -95,7 +100,7 @@ export class MediaService {
 			throw new NotFoundException(message)
 		}
 
-		await this.cloudinary.remove(oldMedia.publicId as string)
+		await this.cloudinary.remove(oldMedia.publicId)
 
 		const key = `${oldMedia.objectType}/${oldMedia.objectId}/${Date.now()}`
 		const result = await this.cloudinary.upload(
@@ -178,7 +183,7 @@ export class MediaService {
 			throw new NotFoundException(message)
 		}
 
-		await this.cloudinary.remove(media.publicId as string)
+		await this.cloudinary.remove(media.publicId)
 
 		return this.prisma.media.delete({
 			where: { id: mediaId }
