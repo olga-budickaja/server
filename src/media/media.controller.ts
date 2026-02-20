@@ -1,4 +1,5 @@
 import {
+	BadRequestException,
 	Body,
 	Controller,
 	Delete,
@@ -13,27 +14,31 @@ import { FileInterceptor, FilesInterceptor } from '@nestjs/platform-express'
 import { Auth } from 'src/auth/decorators/auth.decorator'
 import { Roles } from 'src/auth/decorators/role.decorstor'
 import { uploadOptions } from 'src/config/upload.config'
+import { CloudinaryService } from 'src/library/cloudinary/cloudinary.service'
 
 import { UploadMediaDto } from './dto/upload-media.dto'
 import { MediaService } from './media.service'
 
 @Controller('media')
 export class MediaController {
-	constructor(private readonly mediaService: MediaService) {}
+	constructor(
+		private readonly mediaService: MediaService,
+		private readonly cloudinary: CloudinaryService
+	) {}
 
 	@Auth()
 	@Roles('ADMIN', 'CONTENT_MANAGER')
 	@Post('upload')
 	@UseInterceptors(FileInterceptor('file', uploadOptions))
-	uploadOne(
-		@UploadedFile()
-		file: Express.Multer.File,
+	async uploadOne(
+		@UploadedFile() file: Express.Multer.File,
 		@Body() dto: UploadMediaDto
 	) {
-		console.log('FILE:', file)
-		console.log('DTO:', dto)
+		if (!file) throw new BadRequestException('File is required')
 
-		return this.mediaService.uploadOne(file, dto)
+		const media = await this.mediaService.uploadFile(file, dto)
+
+		return media
 	}
 
 	@Auth()

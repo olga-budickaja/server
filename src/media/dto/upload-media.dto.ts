@@ -2,8 +2,7 @@ import {
 	EnumLanguage,
 	MediaType,
 	MicrodataType,
-	ObjectType,
-	VideoType
+	ObjectType
 } from '@prisma/client'
 import { Type } from 'class-transformer'
 import {
@@ -45,11 +44,8 @@ export class UploadMediaDto {
 
 	@IsInt()
 	@IsOptional()
+	@Type(() => Number)
 	order?: number
-
-	@IsEnum(VideoType)
-	@IsOptional()
-	videoType?: VideoType
 
 	@IsEnum(MicrodataType)
 	@IsOptional()
@@ -59,14 +55,17 @@ export class UploadMediaDto {
 	@IsOptional()
 	@Min(1)
 	@Max(10000)
+	@Type(() => Number)
 	width?: number
 
 	@IsInt()
 	@IsOptional()
+	@Type(() => Number)
 	height?: number
 
 	@IsInt()
 	@IsOptional()
+	@Type(() => Number)
 	duration?: number
 
 	@IsOptional()

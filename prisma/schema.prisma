@@ -54,7 +54,7 @@ model StoreTranslation {
   title       String
   description String?
   store       Store        @relation(fields: [storeId], references: [id])
-  slug        String             @unique
+  slug        String       @unique
 
   @@unique([storeId, language])
   @@map("store_translations")
@@ -80,6 +80,8 @@ model StoreSeo {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@map("store_seo")
 }
 
 model StoreStaff {
@@ -153,7 +155,7 @@ model ProductTranslation {
   productId   String       @map("product_id")
   language    EnumLanguage
   title       String
-  slug        String             @unique
+  slug        String       @unique
   description String?
   createdAt   DateTime     @default(now()) @map("created_at")
   updatedAt   DateTime     @updatedAt @map("updated_at")
@@ -183,6 +185,8 @@ model ProductSeo {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@map("product_seo")
 }
 
 model ExchangeRate {
@@ -213,6 +217,8 @@ model Media {
   publicId     String             @map("public_id")
   microdata    MediaMicrodata[]
   translations MediaTranslation[]
+
+  @@map("media")
 }
 
 model MediaTranslation {
@@ -290,6 +296,8 @@ model CategorySeo {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@map("category_seo")
 }
 
 model Color {

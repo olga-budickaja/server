@@ -16,10 +16,17 @@ export const uploadOptions = {
 			'video/mp4'
 		]
 
+		console.log('Received file mimetype:', file.mimetype)
+
 		if (!allowedTypes.includes(file.mimetype)) {
-			callback(new BadRequestException('Неприпустимий тип файлу'), false)
-		} else {
-			callback(null, true)
+			// Multer очікує Error + false
+			// eslint-disable-next-line @typescript-eslint/no-unsafe-return
+			return callback(
+				new BadRequestException('Неприпустимий тип файлу'),
+				false
+			)
 		}
+
+		callback(null, true)
 	}
 }

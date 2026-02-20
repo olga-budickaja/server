@@ -1,13 +1,16 @@
 import { ConfigService } from '@nestjs/config'
 import { v2 as cloudinary } from 'cloudinary'
-import { getCloudinaryConfig } from 'src/config/cloudinary.config'
 
 export const CloudinaryProvider = {
 	provide: 'CLOUDINARY',
 	inject: [ConfigService],
 	useFactory: (configService: ConfigService) => {
-		const options = getCloudinaryConfig(configService)
-		cloudinary.config(options)
+		cloudinary.config({
+			cloud_name: configService.get<string>('CLOUDINARY_NAME'),
+			api_key: configService.get<string>('CLOUDINARY_API_KEY'),
+			api_secret: configService.get<string>('CLOUDINARY_API_SECRET'),
+			secure: true
+		})
 		return cloudinary
 	}
 }
