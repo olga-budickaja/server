@@ -99,12 +99,13 @@ export class UserService {
 	async update(id: string, dto: UpdateUserDto, lang: string) {
 		await this.getById(id, lang)
 
-		const updateData: Prisma.UserUpdateInput = {} as Prisma.UserUpdateInput
-
-		if (dto.name) updateData.name = dto.name
-		if (dto.email) updateData.email = dto.email
-		if (dto.password) updateData.password = await hash(dto.password)
-		if (dto.role) updateData.role = dto.role
+		const updateData: Prisma.UserUpdateInput = {
+			...(dto.name && { name: dto.name }),
+			...(dto.email && { email: dto.email }),
+			...(dto.password && { password: await hash(dto.password) }),
+			...(dto.role && { role: dto.role }),
+			...(dto.language && { language: dto.language })
+		}
 
 		if (Object.keys(updateData).length === 0) {
 			const message = this.messageService.validationError('data', lang)

@@ -24,7 +24,7 @@ export class ColorController {
 
 	@Auth()
 	@Roles('ADMIN', 'CONTENT_MANAGER')
-	@Get('by-storeId/:storeId')
+	@Get(':storeId')
 	async getByStoreId(@Param('storeId') storeId: string) {
 		return this.colorService.getByStoreId(storeId)
 	}

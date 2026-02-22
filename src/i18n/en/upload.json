@@ -5,6 +5,7 @@
 		"no-remove": "Unable to remove file from Cloudinary",
 		"no-media": "Media not found",
 		"file-required": "File required",
+		"invalid-list": "Invalid media list",
 		"object-id-required": "objectId required"
 	}
 }

@@ -1,7 +1,93 @@
-import { Controller } from '@nestjs/common';
-import { CategoryService } from './category.service';
+import {
+	Body,
+	Controller,
+	Delete,
+	Get,
+	HttpCode,
+	Param,
+	Patch,
+	Post,
+	Put,
+	UsePipes,
+	ValidationPipe
+} from '@nestjs/common'
+import { Auth } from 'src/auth/decorators/auth.decorator'
+import { Roles } from 'src/auth/decorators/role.decorstor'
+import { Lang } from 'src/languages/decorators/lang.decorator'
 
-@Controller('category')
+import { CategoryService } from './category.service'
+import { CreateCategoryDto } from './dto/create-category.dto'
+import { ReorderCategoryDto } from './dto/reorder-category.dto'
+import { UpdateCategoryDto } from './dto/update-category.dto'
+
+@Controller('categories')
 export class CategoryController {
-  constructor(private readonly categoryService: CategoryService) {}
+	constructor(private readonly categoryService: CategoryService) {}
+
+	@Auth()
+	@Get(':storeId')
+	async getAll(@Param('storeId') storeId: string) {
+		return this.categoryService.getAllByStoreId(storeId)
+	}
+
+	@Get(':storeId')
+	async getAllForLanguage(
+		@Param('storeId') storeId: string,
+		@Lang() lang: string
+	) {
+		return this.categoryService.getAllByStoreIdForLanguage(storeId, lang)
+	}
+
+	@Auth()
+	@Get(':storeId')
+	async getById(@Param('storeId') storeId: string, @Lang() lang: string) {
+		return this.categoryService.getById(storeId, lang)
+	}
+
+	@UsePipes(new ValidationPipe({ transform: true }))
+	@HttpCode(201)
+	@Auth()
+	@Roles('ADMIN', 'CONTENT_MANAGER')
+	@Post(':storeId')
+	async create(
+		@Param('storeId') storeId: string,
+		@Body() dto: CreateCategoryDto,
+		@Lang() lang: string
+	) {
+		return this.categoryService.create(storeId, dto, lang)
+	}
+
+	@UsePipes(new ValidationPipe({ transform: true }))
+	@HttpCode(201)
+	@Auth()
+	@Put(':categoryId')
+	async update(
+		@Param('categoryId') categoryId: string,
+		@Body() dto: UpdateCategoryDto,
+		@Lang() lang: string
+	) {
+		return this.categoryService.update(categoryId, dto, lang)
+	}
+
+	@Auth()
+	@Roles('ADMIN', 'CONTENT_MANAGER')
+	@Patch(':storeId/reorder')
+	async reorder(
+		@Body() dto: ReorderCategoryDto,
+		@Param('storeId') storeId: string,
+		@Lang() lang: string
+	) {
+		return this.categoryService.reorder(storeId, dto, lang)
+	}
+
+	@HttpCode(204)
+	@Auth()
+	@Roles('ADMIN', 'CONTENT_MANAGER')
+	@Delete(':categoryId')
+	async delete(
+		@Param('categoryId') categoryId: string,
+		@Lang() lang: string
+	) {
+		return this.categoryService.delete(categoryId, lang)
+	}
 }

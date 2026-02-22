@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import { JwtService } from '@nestjs/jwt'
+import { EnumLanguage } from '@prisma/client'
 import type { Request, Response } from 'express'
 import { PrismaService } from 'prisma.service'
 import { MessagesService } from 'src/languages/messages/messages.service'
@@ -35,7 +36,7 @@ export class AuthService {
 	async login(dto: AuthDto, lang: string = 'en') {
 		const user = await this.validateUser(dto, lang)
 
-		const tokens = this.issueTokens(user.id)
+		const tokens = this.issueTokens(user.id, user.language)
 
 		return { user, ...tokens }
 	}
@@ -53,7 +54,7 @@ export class AuthService {
 
 		const user = await this.userService.create(dto)
 
-		const tokens = this.issueTokens(user.id)
+		const tokens = this.issueTokens(user.id, EnumLanguage.EN)
 
 		return { user, ...tokens }
 	}
@@ -74,13 +75,13 @@ export class AuthService {
 			)
 		}
 
-		const tokens = this.issueTokens(user.id)
+		const tokens = this.issueTokens(user.id, user.language)
 
 		return { user, ...tokens }
 	}
 
-	issueTokens(userId: string) {
-		const data = { id: userId }
+	issueTokens(userId: string, userLanguage: EnumLanguage) {
+		const data = { id: userId, language: userLanguage }
 
 		const accessToken = this.jwt.sign(data, {
 			expiresIn: '1h'
@@ -137,7 +138,7 @@ export class AuthService {
 			})
 		}
 
-		const tokens = this.issueTokens(user.id)
+		const tokens = this.issueTokens(user.id, user.language)
 
 		return { user, ...tokens }
 	}

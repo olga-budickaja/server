@@ -1,7 +1,34 @@
-import { IsJSON, IsOptional, IsString, IsUrl, MaxLength } from 'class-validator'
+import { EnumLanguage } from '@prisma/client'
+import { IsEnum, IsOptional, IsString, IsUrl, MaxLength } from 'class-validator'
 import { i18nValidationMessage } from 'nestjs-i18n'
 
-export class StoreSeoDto {
+export class JsonLdDto {
+	@IsString()
+	'@context': string
+
+	@IsString()
+	'@type': string
+
+	@IsString()
+	name: string
+
+	@IsOptional()
+	@IsUrl()
+	url?: string
+
+	@IsOptional()
+	@IsUrl()
+	logo?: string
+
+	@IsOptional()
+	@IsString()
+	description?: string
+}
+
+export class SeoDto {
+	@IsEnum(EnumLanguage)
+	language: EnumLanguage = EnumLanguage.EN
+
 	@IsOptional()
 	@IsString()
 	@MaxLength(60, {
@@ -53,6 +80,5 @@ export class StoreSeoDto {
 	robots?: string
 
 	@IsOptional()
-	@IsJSON()
-	jsonLd?: object
+	jsonLd?: JsonLdDto
 }

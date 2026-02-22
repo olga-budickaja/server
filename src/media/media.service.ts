@@ -7,7 +7,8 @@ import {
 import { MediaKind, MediaType, MicrodataType, VideoType } from '@prisma/client'
 import { PrismaService } from 'prisma.service'
 import { MessagesService } from 'src/languages/messages/messages.service'
-import { CloudinaryService } from 'src/library/cloudinary/cloudinary.service'
+import { mapLanguage } from 'src/languages/utils/map-language.util'
+import { CloudinaryService } from 'src/lib/cloudinary/cloudinary.service'
 
 import { ReorderMediaDto } from './dto/reorder-media.dto'
 import { UploadMediaDto } from './dto/upload-media.dto'
@@ -90,7 +91,7 @@ export class MediaService {
 			translations: translations?.length
 				? {
 						create: translations.map(t => ({
-							language: t.language,
+							language: mapLanguage(lang),
 							altText: t.altText
 						}))
 					}
@@ -207,7 +208,7 @@ export class MediaService {
 					? {
 							deleteMany: {},
 							create: dto.translations.map(t => ({
-								language: t.language,
+								language: mapLanguage(lang),
 								altText: t.altText
 							}))
 						}
@@ -249,7 +250,7 @@ export class MediaService {
 		}
 	}
 
-	async reorder(dto: ReorderMediaDto) {
+	async reorder(dto: ReorderMediaDto, lang: string = 'en') {
 		const { ids, objectId } = dto
 		return this.prisma.$transaction(async tx => {
 			const count = await tx.media.count({
@@ -260,7 +261,11 @@ export class MediaService {
 			})
 
 			if (count !== ids.length) {
-				throw new BadRequestException('Invalid media list')
+				const message = this.messageService.uploadError(
+					'invalid-list',
+					lang
+				)
+				throw new NotFoundException(message)
 			}
 
 			for (let i = 0; i < ids.length; i++) {

@@ -15,7 +15,7 @@ import { Auth } from 'src/auth/decorators/auth.decorator'
 import { Roles } from 'src/auth/decorators/role.decorstor'
 import { uploadOptions } from 'src/config/upload.config'
 import { Lang } from 'src/languages/decorators/lang.decorator'
-import { CloudinaryService } from 'src/library/cloudinary/cloudinary.service'
+import { CloudinaryService } from 'src/lib/cloudinary/cloudinary.service'
 
 import { ReorderMediaDto } from './dto/reorder-media.dto'
 import { UploadMediaDto } from './dto/upload-media.dto'
@@ -48,7 +48,7 @@ export class MediaController {
 	@Roles('ADMIN', 'CONTENT_MANAGER')
 	@Post('upload-many')
 	@UseInterceptors(FilesInterceptor('files', 10, uploadOptions))
-	uploadMany(
+	async uploadMany(
 		@UploadedFiles() files: Express.Multer.File[],
 		@Body() dto: UploadMediaDto,
 		@Lang() lang: string
@@ -60,7 +60,7 @@ export class MediaController {
 	@Roles('ADMIN', 'CONTENT_MANAGER')
 	@Patch(':id/replace')
 	@UseInterceptors(FileInterceptor('file', uploadOptions))
-	replace(
+	async replace(
 		@Param('id') id: string,
 		@UploadedFile() file: Express.Multer.File
 	) {
@@ -70,14 +70,14 @@ export class MediaController {
 	@Auth()
 	@Roles('ADMIN', 'CONTENT_MANAGER')
 	@Patch('reorder')
-	reorder(@Body() dto: ReorderMediaDto) {
-		return this.mediaService.reorder(dto)
+	async reorder(@Body() dto: ReorderMediaDto, @Lang() lang: string) {
+		return this.mediaService.reorder(dto, lang)
 	}
 
 	@Auth()
 	@Roles('ADMIN', 'CONTENT_MANAGER')
 	@Delete(':id')
-	delete(@Param('id') id: string) {
+	async delete(@Param('id') id: string) {
 		return this.mediaService.delete(id)
 	}
 }

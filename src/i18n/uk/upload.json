@@ -4,6 +4,7 @@
 		"empty-result": "Cloudinary повернув порожній результат",
         "no-remove": "Не вдалося видалити файл з Cloudinary",
 		"no-media": "Media not found",
+		"invalid-list": "Недійсний список медіафайлів",
 		"file-required": "Файл обов'язковий",
 		"object-id-required": "objectId обов'язковий"
 	}

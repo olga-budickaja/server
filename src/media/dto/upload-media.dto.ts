@@ -1,9 +1,4 @@
-import {
-	EnumLanguage,
-	MediaType,
-	MicrodataType,
-	ObjectType
-} from '@prisma/client'
+import { MediaType, MicrodataType, ObjectType } from '@prisma/client'
 import { Type } from 'class-transformer'
 import {
 	IsEnum,
@@ -19,9 +14,6 @@ import {
 import { i18nValidationMessage } from 'nestjs-i18n'
 
 export class MediaTranslationDto {
-	@IsEnum(EnumLanguage)
-	language: EnumLanguage
-
 	@IsString({ message: i18nValidationMessage('validation.string') })
 	@MaxLength(60, {
 		message: i18nValidationMessage('validation.max_length', { max: 60 })

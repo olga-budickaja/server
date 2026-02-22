@@ -37,7 +37,9 @@ export class StoreService {
 						user: true
 					}
 				},
-				translations: true
+				translations: true,
+				colors: true,
+				seo: true
 			},
 			skip,
 			take: limit,
@@ -105,7 +107,8 @@ export class StoreService {
 					}
 				},
 				seo: true,
-				translations: true
+				translations: true,
+				colors: true
 			}
 		})
 
@@ -263,11 +266,21 @@ export class StoreService {
 			let slug = baseSlug
 			let count = 1
 
-			while (
-				await this.prisma.store.findFirst({
-					where: { translations: { some: { slug } } }
-				})
-			) {
+			while (true) {
+				const [cat, prod, store] = await Promise.all([
+					this.prisma.category.findFirst({
+						where: { translations: { some: { slug } } }
+					}),
+					this.prisma.product.findFirst({
+						where: { translations: { some: { slug } } }
+					}),
+					this.prisma.store.findFirst({
+						where: { translations: { some: { slug } } }
+					})
+				])
+
+				if (!cat && !prod && !store) break
+
 				slug = `${baseSlug}-${count}`
 				count++
 			}

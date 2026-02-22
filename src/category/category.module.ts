@@ -1,9 +1,14 @@
-import { Module } from '@nestjs/common';
-import { CategoryService } from './category.service';
-import { CategoryController } from './category.controller';
+import { Module } from '@nestjs/common'
+import { PrismaService } from 'prisma.service'
+import { MessagesService } from 'src/languages/messages/messages.service'
+import { MediaModule } from 'src/media/media.module'
+
+import { CategoryController } from './category.controller'
+import { CategoryService } from './category.service'
 
 @Module({
-  controllers: [CategoryController],
-  providers: [CategoryService],
+	imports: [MediaModule],
+	controllers: [CategoryController],
+	providers: [CategoryService, PrismaService, MessagesService]
 })
 export class CategoryModule {}

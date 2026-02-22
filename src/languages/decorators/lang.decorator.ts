@@ -1,18 +1,21 @@
 import { createParamDecorator, ExecutionContext } from '@nestjs/common'
-import { User } from 'generated/prisma/client'
+import { EnumLanguage } from '@prisma/client'
 import { I18nContext } from 'nestjs-i18n'
+
+import { toI18n } from '../utils/map-language.util'
 
 export const Lang = createParamDecorator(
 	(_: unknown, ctx: ExecutionContext) => {
 		const i18n = I18nContext.current(ctx)
+
 		const request = ctx
-
 			.switchToHttp()
-			.getRequest<Request & { user?: User }>()
-		const userLang = (request.user?.language ??
-			i18n?.lang ??
-			'en') as string
+			.getRequest<Request & { user?: { language?: EnumLanguage } }>()
 
-		return userLang
+		if (request.user?.language) {
+			return toI18n(request.user.language)
+		}
+
+		return i18n?.lang ?? 'en'
 	}
 )

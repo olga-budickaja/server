@@ -39,7 +39,6 @@ export class StoreController {
 		return this.storeService.getAll(userId, pageNumber, limitNumber)
 	}
 
-	@Auth()
 	@Get(':storeId')
 	async getById(
 		@Param('storeId') storeId: string,
@@ -80,7 +79,6 @@ export class StoreController {
 	@Delete('delete/:storeId')
 	async delete(
 		@Param('storeId') storeId: string,
-		@Body() dto: UpdateStoreDto,
 		@CurrentUser('id') userId: string,
 		@Lang() lang: string
 	) {

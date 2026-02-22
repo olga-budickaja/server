@@ -2,12 +2,15 @@
 	"not_found": {
 		"user": "User not found",
 		"color": "Color not found",
+		"category": "Category not found",
 		"exchange-rate": "Exchange rate not found",
+		"seo": "No data found for SEO",
 		"store": "Store not found or access denied",
 		"product": "Product not found",
 		"data": "No data provided for update",
 		"currency": "No such currency found",
-		"staffs": "No userIds provided"
+		"staffs": "No userIds provided",
+		"invalid-list": "Invalid list"
 	},
 	"invalid_token": {
 		"access": "Invalid access token",
@@ -16,6 +19,8 @@
 	"already_exists": {
 		"user": "User already exists",
 		"color": "Color already exists",
+		"category": "Category already exists",
+		"seo": "Data for SEO already exists",
 		"exchange-rate": "Exchange Rate already exists",
 		"currency": "A currency with this code already exists"
 	},

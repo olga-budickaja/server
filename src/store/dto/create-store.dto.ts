@@ -10,14 +10,14 @@ import {
 import { i18nValidationMessage } from 'nestjs-i18n'
 
 export class StoreTranslationDto {
-	@IsEnum(EnumLanguage)
-	language: EnumLanguage = EnumLanguage.EN
-
 	@IsString({ message: i18nValidationMessage('validation.string') })
 	@MaxLength(60, {
 		message: i18nValidationMessage('validation.max_length', { max: 60 })
 	})
 	title: string
+
+	@IsEnum(EnumLanguage)
+	language: EnumLanguage = EnumLanguage.EN
 
 	@IsOptional()
 	@MaxLength(160, {
