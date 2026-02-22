@@ -14,8 +14,10 @@ import { FileInterceptor, FilesInterceptor } from '@nestjs/platform-express'
 import { Auth } from 'src/auth/decorators/auth.decorator'
 import { Roles } from 'src/auth/decorators/role.decorstor'
 import { uploadOptions } from 'src/config/upload.config'
+import { Lang } from 'src/languages/decorators/lang.decorator'
 import { CloudinaryService } from 'src/library/cloudinary/cloudinary.service'
 
+import { ReorderMediaDto } from './dto/reorder-media.dto'
 import { UploadMediaDto } from './dto/upload-media.dto'
 import { MediaService } from './media.service'
 
@@ -32,11 +34,12 @@ export class MediaController {
 	@UseInterceptors(FileInterceptor('file', uploadOptions))
 	async uploadOne(
 		@UploadedFile() file: Express.Multer.File,
-		@Body() dto: UploadMediaDto
+		@Body() dto: UploadMediaDto,
+		@Lang() lang: string
 	) {
 		if (!file) throw new BadRequestException('File is required')
 
-		const media = await this.mediaService.uploadFile(file, dto)
+		const media = await this.mediaService.uploadFile(file, dto, lang)
 
 		return media
 	}
@@ -47,9 +50,10 @@ export class MediaController {
 	@UseInterceptors(FilesInterceptor('files', 10, uploadOptions))
 	uploadMany(
 		@UploadedFiles() files: Express.Multer.File[],
-		@Body() dto: UploadMediaDto
+		@Body() dto: UploadMediaDto,
+		@Lang() lang: string
 	) {
-		return this.mediaService.uploadMany(files, dto)
+		return this.mediaService.uploadMany(files, dto, lang)
 	}
 
 	@Auth()
@@ -61,6 +65,13 @@ export class MediaController {
 		@UploadedFile() file: Express.Multer.File
 	) {
 		return this.mediaService.replace(id, file)
+	}
+
+	@Auth()
+	@Roles('ADMIN', 'CONTENT_MANAGER')
+	@Patch('reorder')
+	reorder(@Body() dto: ReorderMediaDto) {
+		return this.mediaService.reorder(dto)
 	}
 
 	@Auth()

@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common'
 import { PrismaService } from 'prisma.service'
 import { MessagesService } from 'src/languages/messages/messages.service'
+import { MediaService } from 'src/media/media.service'
 import { createSlug } from 'src/utils/slugify'
 
 import { CreateStoreDto } from './dto/create-store.dto'
@@ -15,7 +16,8 @@ import { UpdateStoreDto } from './dto/update-store.dto'
 export class StoreService {
 	constructor(
 		private prisma: PrismaService,
-		private readonly messageService: MessagesService
+		private readonly messageService: MessagesService,
+		private readonly mediaService: MediaService
 	) {}
 
 	async getAll(userId: string, page = 1, limit = 10) {
@@ -143,6 +145,7 @@ export class StoreService {
 		return this.prisma.store.create({
 			data: {
 				ownerId,
+				baseCurrencyId: dto.baseCurrencyId,
 				translations: dto.translations
 					? {
 							create: dto.translations.map((t, i) => ({
@@ -245,11 +248,8 @@ export class StoreService {
 	async delete(storeId: string, ownerId: string, lang: string) {
 		await this.getById(storeId, ownerId, lang)
 
-		await this.prisma.storeTranslation.deleteMany({
-			where: {
-				storeId
-			}
-		})
+		await this.mediaService.deleteByObjectId(storeId)
+
 		return this.prisma.store.delete({
 			where: { id: storeId, ownerId }
 		})

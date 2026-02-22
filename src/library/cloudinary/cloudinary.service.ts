@@ -69,12 +69,4 @@ export class CloudinaryService {
 			throw new BadRequestException(message)
 		}
 	}
-
-	private parseKey(key: string) {
-		const parts = key.split('/')
-		const file = parts.pop()!
-		const folder = parts.join('/')
-
-		return { folder, file }
-	}
 }

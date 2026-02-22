@@ -40,8 +40,8 @@ model Store {
   reviews        Review[]
   staffs         StoreStaff[]
   translations   StoreTranslation[]
-  baseCurrency   Currency?          @relation(fields: [baseCurrencyId], references: [id])
-  owner          User?              @relation(fields: [ownerId], references: [id])
+  baseCurrency   Currency?          @relation(fields: [baseCurrencyId], references: [id], onDelete: Cascade)
+  owner          User?              @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   seo            StoreSeo?
 
   @@map("stores")
@@ -53,7 +53,7 @@ model StoreTranslation {
   language    EnumLanguage
   title       String
   description String?
-  store       Store        @relation(fields: [storeId], references: [id])
+  store       Store        @relation(fields: [storeId], references: [id], onDelete: Cascade)
   slug        String       @unique
 
   @@unique([storeId, language])
@@ -89,8 +89,8 @@ model StoreStaff {
   storeId   String
   userId    String
   createdAt DateTime @default(now()) @map("created_at")
-  store     Store    @relation(fields: [storeId], references: [id])
-  user      User     @relation(fields: [userId], references: [id])
+  store     Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([storeId, userId])
   @@map("store_staff")
@@ -107,10 +107,10 @@ model Product {
   orders       OrderItem[]
   prices       ProductPrice[]
   translations ProductTranslation[]
-  category     Category?            @relation(fields: [categoryId], references: [id])
-  color        Color?               @relation(fields: [colorId], references: [id])
-  store        Store?               @relation(fields: [storeId], references: [id])
-  user         User?                @relation(fields: [userId], references: [id])
+  category     Category?            @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  color        Color?               @relation(fields: [colorId], references: [id], onDelete: Cascade)
+  store        Store?               @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  user         User?                @relation(fields: [userId], references: [id], onDelete: Cascade)
   reviews      Review[]
   seo          ProductSeo?
 
@@ -143,8 +143,8 @@ model ProductPrice {
   exchangeRate Decimal?  @db.Decimal(18, 8)
   сreatedAt   DateTime  @default(now()) @map("created_at")
   updatedAt    DateTime  @updatedAt @map("updated_at")
-  currency     Currency  @relation(fields: [currencyId], references: [id])
-  product      Product   @relation(fields: [productId], references: [id])
+  currency     Currency  @relation(fields: [currencyId], references: [id], onDelete: Cascade)
+  product      Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
 
   @@unique([productId, storeId, currencyId, type])
   @@map("product_prices")
@@ -159,7 +159,7 @@ model ProductTranslation {
   description String?
   createdAt   DateTime     @default(now()) @map("created_at")
   updatedAt   DateTime     @updatedAt @map("updated_at")
-  product     Product      @relation(fields: [productId], references: [id])
+  product     Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
 
   @@unique([productId, language])
   @@map("product_translations")
@@ -196,8 +196,8 @@ model ExchangeRate {
   rate             Decimal  @db.Decimal(18, 8)
   source           String?
   createdAt        DateTime @default(now())
-  baseCurrency     Currency @relation("BaseCurrency", fields: [baseCurrencyId], references: [id])
-  targetCurrency   Currency @relation("TargetCurrency", fields: [targetCurrencyId], references: [id])
+  baseCurrency     Currency @relation("BaseCurrency", fields: [baseCurrencyId], references: [id], onDelete: Cascade)
+  targetCurrency   Currency @relation("TargetCurrency", fields: [targetCurrencyId], references: [id], onDelete: Cascade)
 
   @@unique([baseCurrencyId, targetCurrencyId, createdAt])
   @@map("exchange_rates")
@@ -228,7 +228,7 @@ model MediaTranslation {
   altText   String
   createdAt DateTime     @default(now()) @map("created_at")
   updatedAt DateTime     @updatedAt @map("updated_at")
-  media     Media        @relation(fields: [mediaId], references: [id])
+  media     Media        @relation(fields: [mediaId], references: [id], onDelete: Cascade)
 
   @@unique([mediaId, language])
   @@map("media_translations")
@@ -243,7 +243,7 @@ model MediaMicrodata {
   createdAt DateTime      @default(now()) @map("created_at")
   duration  Int?
   updatedAt DateTime      @updatedAt @map("updated_at")
-  media     Media         @relation(fields: [mediaId], references: [id])
+  media     Media         @relation(fields: [mediaId], references: [id], onDelete: Cascade)
 
   @@map("media_microdata")
 }
@@ -255,7 +255,7 @@ model Category {
   slug         String                @unique
   createdAt    DateTime              @default(now()) @map("created_at")
   updatedAt    DateTime              @updatedAt @map("updated_at")
-  store        Store?                @relation(fields: [storeId], references: [id])
+  store        Store?                @relation(fields: [storeId], references: [id], onDelete: Cascade)
   products     Product[]
   seo          CategorySeo?
 
@@ -270,7 +270,7 @@ model CategoryTranslation {
   description String?
   createdAt   DateTime     @default(now()) @map("created_at")
   updatedAt   DateTime     @updatedAt @map("updated_at")
-  category    Category     @relation(fields: [categoryId], references: [id])
+  category    Category     @relation(fields: [categoryId], references: [id], onDelete: Cascade)
 
   @@unique([categoryId, language])
   @@map("category_translations")
@@ -307,7 +307,7 @@ model Color {
   storeId   String?   @map("store_id")
   createdAt DateTime  @default(now()) @map("created_at")
   updatedAt DateTime  @updatedAt @map("updated_at")
-  store     Store?    @relation(fields: [storeId], references: [id])
+  store     Store?    @relation(fields: [storeId], references: [id], onDelete: Cascade)
   products  Product[]
 
   @@map("colors")
@@ -322,9 +322,9 @@ model Review {
   storeId   String?  @map("store_id")
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
-  product   Product? @relation(fields: [productId], references: [id])
-  store     Store?   @relation(fields: [storeId], references: [id])
-  user      User?    @relation(fields: [userId], references: [id])
+  product   Product? @relation(fields: [productId], references: [id], onDelete: Cascade)
+  store     Store?   @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("reviews")
 }
@@ -337,7 +337,7 @@ model Order {
   createdAt DateTime        @default(now()) @map("created_at")
   updatedAt DateTime        @updatedAt @map("updated_at")
   items     OrderItem[]
-  user      User?           @relation(fields: [userId], references: [id])
+  user      User?           @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("orders")
 }
@@ -351,9 +351,9 @@ model OrderItem {
   orderId   String?  @map("order_id")
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
-  order     Order?   @relation(fields: [orderId], references: [id])
-  product   Product? @relation(fields: [productId], references: [id])
-  store     Store?   @relation(fields: [storeId], references: [id])
+  order     Order?   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product   Product? @relation(fields: [productId], references: [id], onDelete: Cascade)
+  store     Store?   @relation(fields: [storeId], references: [id], onDelete: Cascade)
 
   @@map("order_items")
 }
