@@ -1,6 +1,8 @@
 {
 	"not_found": {
 		"user": "User not found",
+		"color": "Color not found",
+		"exchange-rate": "Exchange rate not found",
 		"store": "Store not found or access denied",
 		"product": "Product not found",
 		"data": "No data provided for update",
@@ -13,6 +15,8 @@
 	},
 	"already_exists": {
 		"user": "User already exists",
+		"color": "Color already exists",
+		"exchange-rate": "Exchange Rate already exists",
 		"currency": "A currency with this code already exists"
 	},
 	"required": {

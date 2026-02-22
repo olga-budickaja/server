@@ -19,6 +19,7 @@ import { StoreModule } from './store/store.module'
 import { UserModule } from './user/user.module'
 import { CurrencyModule } from './currency/currency.module';
 import { ExchangeRateModule } from './exchange-rate/exchange-rate.module';
+import { ReviewModule } from './review/review.module';
 
 @Module({
 	imports: [
@@ -40,7 +41,8 @@ import { ExchangeRateModule } from './exchange-rate/exchange-rate.module';
 		ProductSeoModule,
 		CategorySeoModule,
 		CurrencyModule,
-		ExchangeRateModule
+		ExchangeRateModule,
+		ReviewModule
 	]
 })
 export class AppModule {}

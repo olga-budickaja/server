@@ -1,5 +1,5 @@
 import {
-	BadRequestException,
+	ConflictException,
 	Injectable,
 	NotFoundException
 } from '@nestjs/common'
@@ -39,7 +39,7 @@ export class ExchangeRateService {
 
 		if (!rate)
 			throw new NotFoundException(
-				this.messageService.notFound('exchange rate', lang)
+				this.messageService.notFound('exchange-rate', lang)
 			)
 		return rate
 	}
@@ -53,8 +53,8 @@ export class ExchangeRateService {
 		})
 
 		if (exists) {
-			throw new BadRequestException(
-				this.messageService.alreadyExists('exchange rate', lang)
+			throw new ConflictException(
+				this.messageService.alreadyExists('exchange-rate', lang)
 			)
 		}
 
