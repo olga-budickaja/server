@@ -15,6 +15,10 @@ export class UpdateCategoryDto {
 	order?: number
 
 	@IsOptional()
+	@IsString({ message: i18nValidationMessage('validation.string') })
+	parentId?: string
+
+	@IsOptional()
 	@ValidateNested({ each: true })
 	@Type(() => CategoryTranslationDto)
 	translations?: CategoryTranslationDto[]

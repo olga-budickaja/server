@@ -25,23 +25,52 @@ export class CategoryController {
 	constructor(private readonly categoryService: CategoryService) {}
 
 	@Auth()
+	@Roles('ADMIN', 'CONTENT_MANAGER')
 	@Get(':storeId')
-	async getAll(@Param('storeId') storeId: string) {
-		return this.categoryService.getAllByStoreId(storeId)
+	async getAllCategoriesForAdmin(@Param('storeId') storeId: string) {
+		return await this.categoryService.getAllCategoriesForAdmin(storeId)
 	}
 
-	@Get(':storeId')
-	async getAllForLanguage(
+	@Get('storeId')
+	async getAllCategoriesForFrontend(
 		@Param('storeId') storeId: string,
 		@Lang() lang: string
 	) {
-		return this.categoryService.getAllByStoreIdForLanguage(storeId, lang)
+		return await this.categoryService.getAllCategoriesForFrontend(
+			storeId,
+			lang
+		)
+	}
+
+	@Get(':storeId/:categoryId')
+	async getCategoryWithBreadcrumbs(
+		@Param('storeId') storeId: string,
+		@Param('categoryId') categoryId: string,
+		@Lang() lang: string
+	) {
+		return await this.categoryService.getCategoryWithBreadcrumbs(
+			categoryId,
+			storeId,
+			lang
+		)
 	}
 
 	@Auth()
-	@Get(':storeId')
-	async getById(@Param('storeId') storeId: string, @Lang() lang: string) {
-		return this.categoryService.getById(storeId, lang)
+	@Get(':categoryId')
+	async getById(
+		@Param('categoryId') categoryId: string,
+		@Lang() lang: string
+	) {
+		return this.categoryService.getById(categoryId, lang)
+	}
+
+	@Auth()
+	@Get(':categoryId')
+	async getByIdForFrontend(
+		@Param('categoryId') categoryId: string,
+		@Lang() lang: string
+	) {
+		return this.categoryService.getByIdForFrontend(categoryId, lang)
 	}
 
 	@UsePipes(new ValidationPipe({ transform: true }))
@@ -71,13 +100,14 @@ export class CategoryController {
 
 	@Auth()
 	@Roles('ADMIN', 'CONTENT_MANAGER')
-	@Patch(':storeId/reorder')
+	@Patch(':storeId/:parentId')
 	async reorder(
 		@Body() dto: ReorderCategoryDto,
 		@Param('storeId') storeId: string,
+		@Param('parentId') parentId: string,
 		@Lang() lang: string
 	) {
-		return this.categoryService.reorder(storeId, dto, lang)
+		return this.categoryService.reorder(storeId, parentId, dto, lang)
 	}
 
 	@HttpCode(204)

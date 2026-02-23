@@ -35,4 +35,8 @@ export class MessagesService {
 	uploadError(resource: string, lang: string) {
 		return this.i18n.translate(`upload.errors.${resource}`, { lang })
 	}
+
+	conflict(resource: string, lang: string) {
+		return this.i18n.translate(`messages.conflict.${resource}`, { lang })
+	}
 }

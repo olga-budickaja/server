@@ -19,6 +19,7 @@ import { StoreSeoModule } from './seo/store-seo/store-seo.module'
 import { StatisticsModule } from './statistics/statistics.module'
 import { StoreModule } from './store/store.module'
 import { UserModule } from './user/user.module'
+import { BreadcrumbModule } from './breadcrumb/breadcrumb.module';
 
 @Module({
 	imports: [
@@ -40,7 +41,8 @@ import { UserModule } from './user/user.module'
 		CategorySeoModule,
 		CurrencyModule,
 		ExchangeRateModule,
-		ReviewModule
+		ReviewModule,
+		BreadcrumbModule
 	]
 })
 export class AppModule {}

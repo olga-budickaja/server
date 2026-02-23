@@ -7,6 +7,7 @@
 		"seo": "No data found for SEO",
 		"store": "Store not found or access denied",
 		"product": "Product not found",
+		"parent-category": "Parent category not found",
 		"data": "No data provided for update",
 		"currency": "No such currency found",
 		"staffs": "No userIds provided",
@@ -26,5 +27,8 @@
 	},
 	"required": {
 		"slug": "At least one translation is required"
+	},
+	"conflict": {
+		"category": "Category cannot be its own parent"
 	}
 }
