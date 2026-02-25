@@ -8,6 +8,7 @@ import {
 	Param,
 	Post,
 	Put,
+	Query,
 	UsePipes,
 	ValidationPipe
 } from '@nestjs/common'
@@ -25,8 +26,15 @@ export class ColorController {
 	@Auth()
 	@Roles('ADMIN', 'CONTENT_MANAGER')
 	@Get(':storeId')
-	async getByStoreId(@Param('storeId') storeId: string) {
-		return this.colorService.getByStoreId(storeId)
+	async getByStoreId(
+		@Param('storeId') storeId: string,
+		@Query('page') page: string,
+		@Query('limit') limit: string
+	) {
+		const pageNumber = parseInt(page) || 1
+		const limitNumber = parseInt(limit) || 10
+
+		return this.colorService.getByStoreId(storeId, pageNumber, limitNumber)
 	}
 
 	@Auth()

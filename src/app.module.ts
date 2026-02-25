@@ -2,8 +2,10 @@ import { Module } from '@nestjs/common'
 import { ConfigModule } from '@nestjs/config'
 
 import { AuthModule } from './auth/auth.module'
+import { BreadcrumbModule } from './breadcrumb/breadcrumb.module'
 import { CategoryModule } from './category/category.module'
 import { ColorModule } from './color/color.module'
+import { RedisModule } from './core/redis/redis.module'
 import { CurrencyModule } from './currency/currency.module'
 import { ExchangeRateModule } from './exchange-rate/exchange-rate.module'
 import { LanguageModule } from './languages/language.module'
@@ -19,7 +21,6 @@ import { StoreSeoModule } from './seo/store-seo/store-seo.module'
 import { StatisticsModule } from './statistics/statistics.module'
 import { StoreModule } from './store/store.module'
 import { UserModule } from './user/user.module'
-import { BreadcrumbModule } from './breadcrumb/breadcrumb.module';
 
 @Module({
 	imports: [
@@ -42,7 +43,8 @@ import { BreadcrumbModule } from './breadcrumb/breadcrumb.module';
 		CurrencyModule,
 		ExchangeRateModule,
 		ReviewModule,
-		BreadcrumbModule
+		BreadcrumbModule,
+		RedisModule
 	]
 })
 export class AppModule {}

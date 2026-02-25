@@ -6,10 +6,12 @@ import {
 } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import { JwtService } from '@nestjs/jwt'
-import { EnumLanguage } from '@prisma/client'
 import type { Request, Response } from 'express'
 import { PrismaService } from 'prisma.service'
+import { RedisService } from 'src/core/redis/redis.service'
+import { EnumLanguage } from 'src/generated/prisma/enums'
 import { MessagesService } from 'src/languages/messages/messages.service'
+import { ResourceType } from 'src/languages/types/language.type'
 import { UserService } from 'src/user/user.service'
 
 import { AuthDto } from './dto/auth.dto'
@@ -27,6 +29,7 @@ export class AuthService {
 
 	constructor(
 		private readonly messagesService: MessagesService,
+		private readonly redisService: RedisService,
 		private readonly jwt: JwtService,
 		private readonly userService: UserService,
 		private readonly prisma: PrismaService,
@@ -36,7 +39,7 @@ export class AuthService {
 	async login(dto: AuthDto, lang: string = 'en') {
 		const user = await this.validateUser(dto, lang)
 
-		const tokens = this.issueTokens(user.id, user.language)
+		const tokens = await this.issueTokens(user.id, user.language)
 
 		return { user, ...tokens }
 	}
@@ -54,33 +57,109 @@ export class AuthService {
 
 		const user = await this.userService.create(dto)
 
-		const tokens = this.issueTokens(user.id, EnumLanguage.EN)
+		const tokens = await this.issueTokens(user.id, EnumLanguage.EN)
 
 		return { user, ...tokens }
 	}
 
-	async getNewTokens(refreshToken: string, lang: string = 'en') {
-		const result = await this.jwt.verifyAsync<{ id: string }>(refreshToken)
+	async logout(refreshToken: string, lang: string) {
+		let payload: { id: string }
 
-		if (!result) {
-			const message = this.messagesService.invalidToken('refresh', lang)
-			throw new UnauthorizedException(message)
-		}
-
-		const user = await this.userService.getById(result.id, lang)
-
-		if (!user) {
+		try {
+			payload = await this.jwt.verifyAsync(refreshToken)
+		} catch {
 			throw new UnauthorizedException(
 				this.messagesService.invalidToken('refresh', lang)
 			)
 		}
 
-		const tokens = this.issueTokens(user.id, user.language)
-
-		return { user, ...tokens }
+		await this.redisService.del(`refresh:${payload.id}:${refreshToken}`)
 	}
 
-	issueTokens(userId: string, userLanguage: EnumLanguage) {
+	async deleteUser(userId: string, lang: string) {
+		const user = await this.prisma.user.findUnique({
+			where: { id: userId }
+		})
+
+		if (!user) {
+			throw new NotFoundException(
+				this.messagesService.notFound('user', lang)
+			)
+		}
+
+		const redisClient = this.redisService.getClient()
+
+		const stream = redisClient.scanStream({
+			match: `refresh:${userId}:*`,
+			count: 100
+		})
+
+		const keysToDelete: string[] = []
+
+		await new Promise<void>((resolve, reject) => {
+			stream.on('data', (keys: string[]) => {
+				if (keys.length) {
+					keysToDelete.push(...keys)
+				}
+			})
+
+			stream.on('end', resolve)
+			stream.on('error', reject)
+		})
+
+		if (keysToDelete.length) {
+			await this.redisService.del(keysToDelete)
+		}
+
+		await this.prisma.user.delete({
+			where: { id: userId }
+		})
+
+		const message = this.messagesService.action(
+			'delete',
+			ResourceType.USER,
+			lang,
+			'genitive'
+		)
+
+		return { message }
+	}
+
+	async getNewTokens(refreshToken: string, lang: string = 'en') {
+		let payload: { id: string }
+
+		try {
+			payload = await this.jwt.verifyAsync(refreshToken)
+		} catch {
+			throw new UnauthorizedException(
+				this.messagesService.invalidToken('refresh', lang)
+			)
+		}
+
+		const stored = await this.redisService.get(
+			`refresh:${payload.id}:${refreshToken}`
+		)
+
+		if (!stored) {
+			throw new UnauthorizedException(
+				this.messagesService.invalidToken('refresh', lang)
+			)
+		}
+
+		await this.redisService.del(`refresh:${payload.id}:${refreshToken}`)
+
+		const user = await this.userService.getById(payload.id, lang)
+
+		if (!user) {
+			throw new UnauthorizedException(
+				this.messagesService.notFound('user', lang)
+			)
+		}
+
+		return this.issueTokens(user.id, user.language)
+	}
+
+	async issueTokens(userId: string, userLanguage: EnumLanguage) {
 		const data = { id: userId, language: userLanguage }
 
 		const accessToken = this.jwt.sign(data, {
@@ -90,6 +169,12 @@ export class AuthService {
 		const refreshToken = this.jwt.sign(data, {
 			expiresIn: '7d'
 		})
+
+		await this.redisService.set(
+			`refresh:${userId}:${refreshToken}`,
+			'valid',
+			60 * 60 * 24 * 7
+		)
 
 		return {
 			accessToken,
@@ -138,7 +223,7 @@ export class AuthService {
 			})
 		}
 
-		const tokens = this.issueTokens(user.id, user.language)
+		const tokens = await this.issueTokens(user.id, user.language)
 
 		return { user, ...tokens }
 	}
@@ -153,7 +238,8 @@ export class AuthService {
 			domain: this.configService.get('SERVER_DOMAIN'),
 			expires: expiresIn,
 			secure: true,
-			sameSite: 'none'
+			sameSite: 'none',
+			maxAge: 1000 * 60 * 15
 		})
 	}
 
@@ -163,7 +249,8 @@ export class AuthService {
 			domain: this.configService.get('SERVER_DOMAIN'),
 			expires: new Date(0),
 			secure: true,
-			sameSite: 'none'
+			sameSite: 'none',
+			maxAge: 1000 * 60 * 15
 		})
 	}
 }

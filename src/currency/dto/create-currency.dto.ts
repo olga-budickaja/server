@@ -1,5 +1,4 @@
 import { PartialType } from '@nestjs/mapped-types'
-import { EnumCurrencyCode } from '@prisma/client'
 import 'class-validator'
 import {
 	IsBoolean,
@@ -10,19 +9,20 @@ import {
 	MaxLength
 } from 'class-validator'
 import { i18nValidationMessage } from 'nestjs-i18n'
+import { EnumCurrencyCode } from 'src/generated/prisma/enums'
 
 export class CreateCurrencyDto {
 	@IsEnum(EnumCurrencyCode, {
 		message: i18nValidationMessage('validation.invalid_enum')
 	})
-	code: EnumCurrencyCode
+	code!: EnumCurrencyCode
 
 	@IsString()
 	@IsNotEmpty()
 	@MaxLength(5, {
 		message: i18nValidationMessage('validation.max_length', { max: 5 })
 	})
-	symbol: string
+	symbol!: string
 
 	@IsBoolean()
 	@IsOptional()

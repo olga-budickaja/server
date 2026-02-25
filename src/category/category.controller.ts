@@ -31,7 +31,7 @@ export class CategoryController {
 		return await this.categoryService.getAllCategoriesForAdmin(storeId)
 	}
 
-	@Get('storeId')
+	@Get('all/:storeId')
 	async getAllCategoriesForFrontend(
 		@Param('storeId') storeId: string,
 		@Lang() lang: string

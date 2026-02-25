@@ -1,4 +1,4 @@
-import { CategoryTranslation, Media } from '@prisma/client'
+import { CategoryTranslation, Media } from 'src/generated/prisma/client'
 
 export interface CategoryWithTranslations {
 	id: string

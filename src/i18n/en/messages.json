@@ -30,5 +30,8 @@
 	},
 	"conflict": {
 		"category": "Category cannot be its own parent"
+	},
+	"delete": {
+		"success": "{{item}} deleted successfully"
 	}
 }

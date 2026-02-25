@@ -1,6 +1,6 @@
 import { createParamDecorator, ExecutionContext } from '@nestjs/common'
-import { EnumLanguage } from '@prisma/client'
 import { I18nContext } from 'nestjs-i18n'
+import { EnumLanguage } from 'src/generated/prisma/enums'
 
 import { toI18n } from '../utils/map-language.util'
 

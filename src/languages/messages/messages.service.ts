@@ -1,6 +1,9 @@
 import { Injectable } from '@nestjs/common'
 import { I18nService } from 'nestjs-i18n'
 
+import { GrammaticalCase } from '../types/grammatica.type'
+import { ResourceType } from '../types/language.type'
+
 @Injectable()
 export class MessagesService {
 	constructor(private readonly i18n: I18nService) {}
@@ -38,5 +41,36 @@ export class MessagesService {
 
 	conflict(resource: string, lang: string) {
 		return this.i18n.translate(`messages.conflict.${resource}`, { lang })
+	}
+
+	action(
+		action: 'delete' | 'create' | 'update',
+		resource: ResourceType,
+		lang: string,
+		gramCase: GrammaticalCase = 'nominative'
+	) {
+		const item = this.getResourceName(resource, lang, gramCase)
+
+		return this.i18n.translate(`actions.${action}`, {
+			lang,
+			args: { item }
+		})
+	}
+
+	private getResourceName(
+		resource: ResourceType,
+		lang: string,
+		gramCase: GrammaticalCase = 'nominative'
+	): string {
+		const translation = this.i18n.translate(
+			`actions.resources.${resource}`,
+			{ lang }
+		)
+
+		if (typeof translation === 'object' && translation !== null) {
+			return translation[gramCase] ?? translation['nominative']
+		}
+
+		return translation
 	}
 }

@@ -1,7 +1,7 @@
-import { EnumLanguage } from '@prisma/client'
 import { IsEnum } from 'class-validator'
+import { EnumLanguage } from 'src/generated/prisma/enums'
 
 export class ChangeLanguageDto {
 	@IsEnum(EnumLanguage)
-	language: EnumLanguage
+	language!: EnumLanguage
 }

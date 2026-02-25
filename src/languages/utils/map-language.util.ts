@@ -1,5 +1,5 @@
 import { BadRequestException } from '@nestjs/common'
-import { EnumLanguage } from '@prisma/client'
+import { EnumLanguage } from 'src/generated/prisma/enums'
 
 import { languageMap, prismaToI18nMap } from '../types/language.type'
 

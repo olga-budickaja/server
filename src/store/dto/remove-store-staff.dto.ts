@@ -8,5 +8,5 @@ export class RemoveStoreStaffDto {
 		each: true,
 		message: i18nValidationMessage('validation.string')
 	})
-	userIds: string[]
+	userIds!: string[]
 }

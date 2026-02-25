@@ -15,10 +15,45 @@ export class ColorService {
 		private readonly messageService: MessagesService
 	) {}
 
-	async getByStoreId(storeId: string) {
-		return this.prisma.color.findMany({
+	async getByStoreId(storeId: string, page = 1, limit = 10) {
+		const skip = (page - 1) * limit
+		const colors = await this.prisma.color.findMany({
+			where: { storeId },
+			include: {
+				products: true
+			},
+			skip,
+			take: limit,
+			orderBy: { createdAt: 'desc' }
+		})
+
+		const colorIds = colors.map(s => s.id)
+
+		const media = await this.prisma.media.findFirst({
+			where: {
+				objectId: { in: colorIds },
+				objectType: 'COLOR'
+			}
+		})
+
+		const colorsWithPreview = colors.map(color => ({
+			...color,
+			preview: media ?? null
+		}))
+
+		const total = await this.prisma.color.count({
 			where: { storeId }
 		})
+
+		return {
+			data: colorsWithPreview,
+			meta: {
+				total,
+				page,
+				limit,
+				pages: Math.ceil(total / limit)
+			}
+		}
 	}
 
 	async getById(id: string, lang: string = 'en') {
@@ -34,7 +69,14 @@ export class ColorService {
 			)
 		}
 
-		return color
+		const media = await this.prisma.media.findFirst({
+			where: {
+				objectId: color.id,
+				objectType: 'COLOR'
+			}
+		})
+
+		return { ...color, media }
 	}
 
 	async create(storeId: string, dto: ColorDto, lang: string = 'en') {

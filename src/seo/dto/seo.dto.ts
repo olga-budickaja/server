@@ -1,6 +1,6 @@
-import { EnumLanguage } from '@prisma/client'
 import { IsEnum, IsOptional, IsString, IsUrl, MaxLength } from 'class-validator'
 import { i18nValidationMessage } from 'nestjs-i18n'
+import { EnumLanguage } from 'src/generated/prisma/enums'
 
 export class JsonLdDto {
 	@IsString()
@@ -10,7 +10,7 @@ export class JsonLdDto {
 	'@type': string
 
 	@IsString()
-	name: string
+	name!: string
 
 	@IsOptional()
 	@IsUrl()

@@ -1,0 +1,11 @@
+{
+  "actions": {
+    "delete": "{{item}} deleted successfully",
+    "create": "{{item}} created successfully",
+    "update": "{{item}} updated successfully"
+  },
+  "resources": {
+    "user": "User",
+    "store": "Store"
+  }
+}

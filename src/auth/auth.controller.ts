@@ -1,8 +1,10 @@
 import {
 	Body,
 	Controller,
+	Delete,
 	Get,
 	HttpCode,
+	Param,
 	Post,
 	Req,
 	Res,
@@ -17,6 +19,8 @@ import { MessagesService } from 'src/languages/messages/messages.service'
 
 import { Lang } from '../languages/decorators/lang.decorator'
 import { AuthService } from './auth.service'
+import { Auth } from './decorators/auth.decorator'
+import { Roles } from './decorators/role.decorstor'
 import { AuthDto } from './dto/auth.dto'
 
 @Controller('auth')
@@ -98,6 +102,7 @@ export class AuthController {
 		return response
 	}
 
+	@Auth()
 	@HttpCode(200)
 	@Post('logout')
 	// eslint-disable-next-line @typescript-eslint/require-await
@@ -152,4 +157,12 @@ export class AuthController {
 	@UseGuards(AuthGuard('pinterest'))
 	// eslint-disable-next-line @typescript-eslint/no-unused-vars
 	async pinterestAuth(@Req() _req) {}
+
+	@HttpCode(204)
+	@Auth()
+	@Roles('ADMIN', 'MANAGER')
+	@Delete(':userId')
+	async delete(@Param('userId') userIdId: string, @Lang() lang: string) {
+		return this.authService.deleteUser(userIdId, lang)
+	}
 }

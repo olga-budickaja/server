@@ -11,9 +11,9 @@ import {
 	UsePipes,
 	ValidationPipe
 } from '@nestjs/common'
-import { EnumCurrencyCode } from '@prisma/client'
 import { Auth } from 'src/auth/decorators/auth.decorator'
 import { Roles } from 'src/auth/decorators/role.decorstor'
+import { EnumCurrencyCode } from 'src/generated/prisma/enums'
 import { Lang } from 'src/languages/decorators/lang.decorator'
 
 import { CurrencyService } from './currency.service'

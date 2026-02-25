@@ -3,8 +3,8 @@ import { IsArray, IsString } from 'class-validator'
 export class ReorderMediaDto {
 	@IsArray()
 	@IsString({ each: true })
-	ids: string[]
+	ids!: string[]
 
 	@IsString()
-	objectId: string
+	objectId!: string
 }

@@ -3,13 +3,13 @@ import { IsNotEmpty, IsNumber, IsOptional, IsString } from 'class-validator'
 
 export class CreateExchangeRateDto {
 	@IsNotEmpty()
-	baseCurrencyId: string
+	baseCurrencyId!: string
 
 	@IsNotEmpty()
-	targetCurrencyId: string
+	targetCurrencyId!: string
 
 	@IsNumber()
-	rate: number
+	rate!: number
 
 	@IsOptional()
 	@IsString()

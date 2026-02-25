@@ -3,10 +3,10 @@ import {
 	Injectable,
 	NotFoundException
 } from '@nestjs/common'
-import { Prisma, User } from '@prisma/client'
 import { hash } from 'argon2'
 import { PrismaService } from 'prisma.service'
 import { AuthDto } from 'src/auth/dto/auth.dto'
+import { Prisma, User } from 'src/generated/prisma/client'
 import { MessagesService } from 'src/languages/messages/messages.service'
 
 import { UpdateUserDto } from './dto/update-user.dto'

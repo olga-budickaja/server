@@ -1,0 +1,27 @@
+{
+  "actions": {
+    "delete": "{{item}} успішно видалено",
+    "create": "{{item}} успішно створено",
+    "update": "{{item}} успішно оновлено"
+  },
+  "resources": {
+    "user": {
+      "nominative": "Користувач",
+      "genitive": "Користувача",
+      "dative": "Користувачу",
+      "accusative": "Користувача",
+      "instrumental": "Користувачем",
+      "locative": "Користувачі",
+      "vocative": "Користувачу"
+    },
+    "store": {
+      "nominative": "Магазин",
+      "genitive": "Магазину",
+      "dative": "Магазину",
+      "accusative": "Магазин",
+      "instrumental": "Магазином",
+      "locative": "Магазині",
+      "vocative": "Магазине"
+    }
+  }
+}

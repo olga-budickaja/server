@@ -1,4 +1,3 @@
-import { MediaType, MicrodataType, ObjectType } from '@prisma/client'
 import { Type } from 'class-transformer'
 import {
 	IsEnum,
@@ -12,23 +11,28 @@ import {
 	ValidateNested
 } from 'class-validator'
 import { i18nValidationMessage } from 'nestjs-i18n'
+import {
+	MediaType,
+	MicrodataType,
+	ObjectType
+} from 'src/generated/prisma/enums'
 
 export class MediaTranslationDto {
 	@IsString({ message: i18nValidationMessage('validation.string') })
 	@MaxLength(60, {
 		message: i18nValidationMessage('validation.max_length', { max: 60 })
 	})
-	altText: string
+	altText!: string
 }
 
 export class UploadMediaDto {
 	@IsString()
 	@IsNotEmpty()
-	objectId: string
+	objectId!: string
 
 	@IsEnum(ObjectType)
 	@IsNotEmpty()
-	objectType: ObjectType
+	objectType!: ObjectType
 
 	@IsEnum(MediaType)
 	@IsOptional()

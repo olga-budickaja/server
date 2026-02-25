@@ -1,4 +1,4 @@
-import { EnumLanguage } from '@prisma/client'
+import { EnumLanguage } from 'src/generated/prisma/enums'
 
 export const languageMap: Record<string, EnumLanguage> = {
 	en: EnumLanguage.EN,
@@ -14,4 +14,10 @@ export const prismaToI18nMap: Record<EnumLanguage, string> = {
 	DE: 'de',
 	PL: 'pl',
 	FR: 'fr'
+}
+
+export enum ResourceType {
+	USER = 'user',
+	STORE = 'store',
+	ORDER = 'order'
 }

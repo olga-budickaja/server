@@ -3,6 +3,8 @@ import { ConfigModule, ConfigService } from '@nestjs/config'
 import { JwtModule } from '@nestjs/jwt'
 import { PrismaService } from 'prisma.service'
 import { getJwtConfig } from 'src/config/jwt.config'
+import { RedisModule } from 'src/core/redis/redis.module'
+import { RedisService } from 'src/core/redis/redis.service'
 import { UserModule } from 'src/user/user.module'
 import { UserService } from 'src/user/user.service'
 
@@ -16,6 +18,7 @@ import { PinterestStrategy } from './strategies/pinterest.strategy'
 	imports: [
 		UserModule,
 		ConfigModule,
+		RedisModule,
 		JwtModule.registerAsync({
 			imports: [ConfigModule],
 			inject: [ConfigService],
@@ -25,6 +28,7 @@ import { PinterestStrategy } from './strategies/pinterest.strategy'
 	controllers: [AuthController],
 	providers: [
 		AuthService,
+		RedisService,
 		PrismaService,
 		UserService,
 		JwtStrategy,

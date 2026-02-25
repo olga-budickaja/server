@@ -3,8 +3,9 @@ import {
 	Injectable,
 	NotFoundException
 } from '@nestjs/common'
-import { Currency, EnumCurrencyCode } from '@prisma/client'
 import { PrismaService } from 'prisma.service'
+import { Currency } from 'src/generated/prisma/client'
+import { EnumCurrencyCode } from 'src/generated/prisma/enums'
 import { MessagesService } from 'src/languages/messages/messages.service'
 
 import { CreateCurrencyDto, UpdateCurrencyDto } from './dto/create-currency.dto'

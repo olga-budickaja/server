@@ -4,8 +4,13 @@ import {
 	Injectable,
 	NotFoundException
 } from '@nestjs/common'
-import { MediaKind, MediaType, MicrodataType, VideoType } from '@prisma/client'
 import { PrismaService } from 'prisma.service'
+import {
+	MediaKind,
+	MediaType,
+	MicrodataType,
+	VideoType
+} from 'src/generated/prisma/enums'
 import { MessagesService } from 'src/languages/messages/messages.service'
 import { mapLanguage } from 'src/languages/utils/map-language.util'
 import { CloudinaryService } from 'src/lib/cloudinary/cloudinary.service'
