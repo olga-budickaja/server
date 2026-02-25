@@ -33,5 +33,6 @@
 	},
 	"delete": {
 		"success": "{{item}} deleted successfully"
-	}
+	},
+	"not-verify": "User not verified"
 }

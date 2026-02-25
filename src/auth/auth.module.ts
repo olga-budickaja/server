@@ -10,9 +10,10 @@ import { UserService } from 'src/user/user.service'
 
 import { AuthController } from './auth.controller'
 import { AuthService } from './auth.service'
+// import { AppleStrategy } from './strategies/apple.strategy'
+import { FacebookStrategy } from './strategies/facebook.strategy'
 import { GoogleStrategy } from './strategies/google.strategy'
 import { JwtStrategy } from './strategies/jwt.strategy'
-import { PinterestStrategy } from './strategies/pinterest.strategy'
 
 @Module({
 	imports: [
@@ -33,7 +34,8 @@ import { PinterestStrategy } from './strategies/pinterest.strategy'
 		UserService,
 		JwtStrategy,
 		GoogleStrategy,
-		PinterestStrategy
+		FacebookStrategy
+		// AppleStrategy
 	]
 })
 export class AuthModule {}

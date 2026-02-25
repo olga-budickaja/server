@@ -135,10 +135,15 @@ export class AuthController {
 		)
 	}
 
-	@Get('pinterest/callback')
-	@UseGuards(AuthGuard('pinterest'))
+	@Get('facebook')
+	@UseGuards(AuthGuard('facebook'))
 	// eslint-disable-next-line @typescript-eslint/no-unused-vars
-	async pinterestAuthRedirect(
+	async faceitAuth(@Req() _req) {}
+
+	@Get('facebook/callback')
+	@UseGuards(AuthGuard('facebook'))
+	// eslint-disable-next-line @typescript-eslint/no-unused-vars
+	async faceitAuthRedirect(
 		@Lang() lang: string,
 		@Req() req: Request,
 		@Res({ passthrough: true }) res: Response
@@ -152,11 +157,6 @@ export class AuthController {
 			`${process.env.CLIENT_URL}/dashboard?accessToken=${response.accessToken}`
 		)
 	}
-
-	@Get('pinterest')
-	@UseGuards(AuthGuard('pinterest'))
-	// eslint-disable-next-line @typescript-eslint/no-unused-vars
-	async pinterestAuth(@Req() _req) {}
 
 	@HttpCode(204)
 	@Auth()

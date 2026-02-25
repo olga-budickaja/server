@@ -12,6 +12,10 @@ export class MessagesService {
 		return this.i18n.translate(`messages.not_found.${resource}`, { lang })
 	}
 
+	notVerified(lang: string) {
+		return this.i18n.translate(`messages.not_verify`, { lang })
+	}
+
 	validationError(field: string, lang: string, args?: Record<string, any>) {
 		return this.i18n.translate(`validation.${field}`, {
 			lang,
@@ -51,7 +55,7 @@ export class MessagesService {
 	) {
 		const item = this.getResourceName(resource, lang, gramCase)
 
-		return this.i18n.translate(`actions.${action}`, {
+		return this.i18n.translate(`actions.actions.${action}`, {
 			lang,
 			args: { item }
 		})

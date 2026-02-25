@@ -14,6 +14,7 @@ model User {
   email     String       @unique
   password  String?
   picture   String       @default("/uploads/no-avatar.png")
+  isVerify  Boolean      @default(false) @map("is-verify")
   createdAt DateTime     @default(now()) @map("created_at")
   updatedAt DateTime     @updatedAt() @map("updated_at")
   role      EnumUserRole @default(USER)

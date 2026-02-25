@@ -194,6 +194,12 @@ export class AuthService {
 			throw new NotFoundException(message)
 		}
 
+		if (!user.isVerify) {
+			throw new UnauthorizedException(
+				this.messagesService.notVerified(lang)
+			)
+		}
+
 		return user
 	}
 
