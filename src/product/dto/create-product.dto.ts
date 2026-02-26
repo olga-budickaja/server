@@ -130,5 +130,4 @@ export class CreateProductDto {
 	promotionItems?: ProductPromotionItemDto[]
 }
 
-// update-product.dto.ts
 export class UpdateProductDto extends CreateProductDto {}

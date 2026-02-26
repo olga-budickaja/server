@@ -19,17 +19,37 @@ model User {
   updatedAt DateTime     @updatedAt() @map("updated_at")
   role      EnumUserRole @default(USER)
   language  EnumLanguage @default(EN)
+  provider  AuthProvider @default(LOCAL)
+  tokens    Token[]
   orders    Order[]
   favorites Product[]
   reviews   Review[]
   staff     StoreStaff[]
   stores    Store[]
+  contact   Contact?
 
   @@map("users")
 }
 
+model Token {
+  id        String    @id @default(cuid())
+  token     String    @unique
+  type      TokenType
+  expiresIn DateTime  @map("expires_in")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt() @map("updated_at")
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String    @map("user_id")
+
+  @@map("tokens")
+}
+
 model Store {
   id             String             @id @default(cuid())
+  name           String             @unique
+  supportEmail   String             @map("support_email")
+  contactEmail   String             @map("contact_email")
+  address        String?
   createdAt      DateTime           @default(now()) @map("created_at")
   updatedAt      DateTime           @updatedAt() @map("updated_at")
   ownerId        String?            @map("owner_id")
@@ -44,8 +64,54 @@ model Store {
   baseCurrency   Currency?          @relation(fields: [baseCurrencyId], references: [id], onDelete: Cascade)
   owner          User?              @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   seo            StoreSeo[]
+  contact        Contact?
 
   @@map("stores")
+}
+
+model Contact {
+  id          String       @id @default(uuid())
+  phones      Phone[]
+  socialLinks SocialLink[]
+  userId      String?      @unique @map("user_id")
+  user        User?        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  storeId     String?      @unique @map("store_id")
+  store       Store?       @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  createdAt   DateTime     @default(now()) @map("created_at")
+  updatedAt   DateTime     @updatedAt @map("updated_at")
+
+  @@map("contacts")
+}
+
+model SocialLink {
+  id String @id @default(uuid())
+
+  title    String
+  url      String
+  position Int
+
+  contactId String?  @map("contact_id")
+  contact   Contact? @relation(fields: [contactId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("social_links")
+}
+
+model Phone {
+  id String @id @default(uuid())
+
+  number   String
+  position Int
+
+  contactId String?  @map("contact_id")
+  contact   Contact? @relation(fields: [contactId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("phones")
 }
 
 model StoreTranslation {
@@ -499,6 +565,17 @@ model OrderItem {
   store     Store?   @relation(fields: [storeId], references: [id], onDelete: Cascade)
 
   @@map("order_items")
+}
+
+enum AuthProvider {
+  LOCAL
+  EXTERNAL
+}
+
+enum TokenType {
+  EMAIL_VERIFY
+  ADMIN_VERIFY
+  PASSWORD_RESET
 }
 
 enum EnumOrderStatus {

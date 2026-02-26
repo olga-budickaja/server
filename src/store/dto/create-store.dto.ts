@@ -1,5 +1,6 @@
 import { Type } from 'class-transformer'
 import {
+	IsEmail,
 	IsEnum,
 	IsOptional,
 	IsString,
@@ -11,13 +12,13 @@ import { EnumLanguage } from 'src/generated/prisma/enums'
 
 export class StoreTranslationDto {
 	@IsString({ message: i18nValidationMessage('validation.string') })
-	@MaxLength(60, {
-		message: i18nValidationMessage('validation.max_length', { max: 60 })
+	@MaxLength(90, {
+		message: i18nValidationMessage('validation.max_length', { max: 90 })
 	})
-	title!: string
+	title: string
 
 	@IsEnum(EnumLanguage)
-	language: EnumLanguage = EnumLanguage.EN
+	language: EnumLanguage
 
 	@IsOptional()
 	@MaxLength(160, {
@@ -28,7 +29,26 @@ export class StoreTranslationDto {
 
 export class CreateStoreDto {
 	@IsString()
-	baseCurrencyId!: string
+	baseCurrencyId: string
+
+	@IsString({ message: i18nValidationMessage('validation.string') })
+	@MaxLength(60, {
+		message: i18nValidationMessage('validation.max_length', { max: 60 })
+	})
+	name: string
+
+	@IsEmail()
+	supportEmail: string
+
+	@IsEmail()
+	contactEmail: string
+
+	@IsOptional()
+	@IsString({ message: i18nValidationMessage('validation.string') })
+	@MaxLength(120, {
+		message: i18nValidationMessage('validation.max_length', { max: 120 })
+	})
+	address?: string
 
 	@IsOptional()
 	@ValidateNested({ each: true })

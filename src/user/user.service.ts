@@ -6,7 +6,7 @@ import {
 import { hash } from 'argon2'
 import { PrismaService } from 'prisma.service'
 import { AuthDto } from 'src/auth/dto/auth.dto'
-import { Prisma, User } from 'src/generated/prisma/client'
+import { Prisma, type User } from 'src/generated/prisma/client'
 import { MessagesService } from 'src/languages/messages/messages.service'
 
 import { UpdateUserDto } from './dto/update-user.dto'
@@ -87,7 +87,7 @@ export class UserService {
 	}
 
 	async create(dto: AuthDto) {
-		return this.prisma.user.create({
+		return await this.prisma.user.create({
 			data: {
 				name: dto.name,
 				email: dto.email,

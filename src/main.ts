@@ -1,4 +1,3 @@
-import { BadRequestException, ValidationPipe } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import { NestFactory } from '@nestjs/core'
 import cookieParser from 'cookie-parser'
@@ -19,18 +18,7 @@ async function bootstrap() {
 		exposedHeaders: ['Set-Cookie']
 	})
 
-	app.useGlobalPipes(
-		new I18nValidationPipe(),
-		new ValidationPipe({
-			transform: true,
-			whitelist: true,
-			forbidNonWhitelisted: true,
-			exceptionFactory: errors => {
-				console.log('VALIDATION ERRORS:', errors)
-				return new BadRequestException(errors)
-			}
-		})
-	)
+	app.useGlobalPipes(new I18nValidationPipe())
 
 	await app.listen(process.env.SERVER_PORT ?? 5000)
 }

@@ -1,20 +1,28 @@
 import {
 	BadRequestException,
+	ForbiddenException,
 	Injectable,
 	NotFoundException,
 	UnauthorizedException
 } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import { JwtService } from '@nestjs/jwt'
+import { hash, verify } from 'argon2'
 import type { Request, Response } from 'express'
 import { PrismaService } from 'prisma.service'
-import { RedisService } from 'src/core/redis/redis.service'
-import { EnumLanguage } from 'src/generated/prisma/enums'
+import {
+	EXPIRE_DAY_REFRESH_TOKEN,
+	REFRESH_TOKEN_NAME
+} from 'src/core/constants/token.constant'
+import { AuthProvider, EnumUserRole } from 'src/generated/prisma/enums'
 import { MessagesService } from 'src/languages/messages/messages.service'
 import { ResourceType } from 'src/languages/types/language.type'
+import { RedisService } from 'src/libs/redis/redis.service'
 import { UserService } from 'src/user/user.service'
 
 import { AuthDto } from './dto/auth.dto'
+import { issueTokens } from './utils/token.util'
+import { VerificationService } from './verification/verification.service'
 
 interface OAuthUser {
 	email: string
@@ -24,29 +32,78 @@ interface OAuthUser {
 
 @Injectable()
 export class AuthService {
-	EXPIRE_DAY_REFRESH_TOKEN = 1
-	REFRESH_TOKEN_NAME = 'refreshToken'
-
 	constructor(
 		private readonly messagesService: MessagesService,
 		private readonly redisService: RedisService,
 		private readonly jwt: JwtService,
+		private readonly verificationService: VerificationService,
 		private readonly userService: UserService,
 		private readonly prisma: PrismaService,
 		private readonly configService: ConfigService
 	) {}
-
-	async login(dto: AuthDto, lang: string = 'en') {
+	async loginAdmin(dto: AuthDto, lang: string = 'en') {
 		const user = await this.validateUser(dto, lang)
 
-		const tokens = await this.issueTokens(user.id, user.language)
+		if (user.role !== EnumUserRole.ADMIN) {
+			throw new ForbiddenException(
+				this.messagesService.required('admin', lang)
+			)
+		}
+
+		await this.prisma.user.update({
+			where: { id: user.id },
+			data: {
+				isVerify: true,
+				role: EnumUserRole.ADMIN
+			}
+		})
+
+		const tokens = await issueTokens(
+			this.jwt,
+			this.redisService,
+			user.id,
+			user.language
+		)
 
 		return { user, ...tokens }
 	}
 
-	async register(dto: AuthDto, lang: string = 'en') {
-		const oldUser = await this.userService
+	async registerAdmin(dto: AuthDto) {
+		const isEmpty = await this.isSystemEmpty()
 
+		if (!isEmpty) {
+			throw new ForbiddenException('System already initialized')
+		}
+
+		const user = await this.prisma.user.create({
+			data: {
+				name: dto.name,
+				email: dto.email,
+				password: await hash(dto.password),
+				role: EnumUserRole.ADMIN
+			}
+		})
+
+		await this.verificationService.sendBootstrapToken(user.id, 'en')
+
+		return { message: 'Check your email' }
+	}
+
+	async login(dto: AuthDto, lang: string = 'en') {
+		const user = await this.validateUser(dto, lang)
+
+		const tokens = await issueTokens(
+			this.jwt,
+			this.redisService,
+			user.id,
+			user.language
+		)
+
+		return { user, ...tokens }
+	}
+
+	async register(storeId: string, dto: AuthDto, lang: string = 'en') {
+		const oldUser = await this.userService
 			.getByEmail(dto.email, lang)
 			.catch(() => null)
 
@@ -57,12 +114,16 @@ export class AuthService {
 
 		const user = await this.userService.create(dto)
 
-		const tokens = await this.issueTokens(user.id, EnumLanguage.EN)
+		await this.verificationService.sendVerificationToken(
+			user.id,
+			storeId,
+			lang
+		)
 
-		return { user, ...tokens }
+		return user
 	}
 
-	async logout(refreshToken: string, lang: string) {
+	async logout(refreshToken: string, res: Response, lang: string) {
 		let payload: { id: string }
 
 		try {
@@ -74,6 +135,7 @@ export class AuthService {
 		}
 
 		await this.redisService.del(`refresh:${payload.id}:${refreshToken}`)
+		this.removeRefreshTokenFromResponce(res)
 	}
 
 	async deleteUser(userId: string, lang: string) {
@@ -156,30 +218,12 @@ export class AuthService {
 			)
 		}
 
-		return this.issueTokens(user.id, user.language)
-	}
-
-	async issueTokens(userId: string, userLanguage: EnumLanguage) {
-		const data = { id: userId, language: userLanguage }
-
-		const accessToken = this.jwt.sign(data, {
-			expiresIn: '1h'
-		})
-
-		const refreshToken = this.jwt.sign(data, {
-			expiresIn: '7d'
-		})
-
-		await this.redisService.set(
-			`refresh:${userId}:${refreshToken}`,
-			'valid',
-			60 * 60 * 24 * 7
+		return await issueTokens(
+			this.jwt,
+			this.redisService,
+			user.id,
+			user.language
 		)
-
-		return {
-			accessToken,
-			refreshToken
-		}
 	}
 
 	private async validateUser(dto: AuthDto, lang: string) {
@@ -198,6 +242,21 @@ export class AuthService {
 			throw new UnauthorizedException(
 				this.messagesService.notVerified(lang)
 			)
+		}
+
+		if (user.provider !== AuthProvider.LOCAL) {
+			if (!user.password) {
+				throw new UnauthorizedException(
+					this.messagesService.conflict('not-valid-password', lang)
+				)
+			}
+			const isPasswordValid = await verify(user.password, dto.password)
+
+			if (!isPasswordValid) {
+				throw new UnauthorizedException(
+					this.messagesService.conflict('not-valid-password', lang)
+				)
+			}
 		}
 
 		return user
@@ -219,7 +278,9 @@ export class AuthService {
 				data: {
 					email: oauthUser.email,
 					name: oauthUser.name,
-					picture: oauthUser.picture
+					picture: oauthUser.picture,
+					isVerify: true,
+					provider: AuthProvider.EXTERNAL
 				},
 				include: {
 					stores: true,
@@ -229,34 +290,31 @@ export class AuthService {
 			})
 		}
 
-		const tokens = await this.issueTokens(user.id, user.language)
+		const tokens = await issueTokens(
+			this.jwt,
+			this.redisService,
+			user.id,
+			user.language
+		)
 
 		return { user, ...tokens }
 	}
 
-	addRefreshTokenToResponce(res: Response, refreshToken: string) {
-		const expiresIn = new Date()
-
-		expiresIn.setDate(expiresIn.getDate() + this.EXPIRE_DAY_REFRESH_TOKEN)
-
-		res.cookie(this.REFRESH_TOKEN_NAME, refreshToken, {
-			httpOnly: true,
-			domain: this.configService.get('SERVER_DOMAIN'),
-			expires: expiresIn,
-			secure: true,
-			sameSite: 'none',
-			maxAge: 1000 * 60 * 15
-		})
-	}
-
 	removeRefreshTokenFromResponce(res: Response) {
-		res.cookie(this.REFRESH_TOKEN_NAME, '', {
+		res.cookie(REFRESH_TOKEN_NAME, '', {
 			httpOnly: true,
 			domain: this.configService.get('SERVER_DOMAIN'),
 			expires: new Date(0),
 			secure: true,
 			sameSite: 'none',
-			maxAge: 1000 * 60 * 15
+			maxAge: 1000 * 60 * 60 * 24 * Number(EXPIRE_DAY_REFRESH_TOKEN)
 		})
+	}
+
+	private async isSystemEmpty() {
+		const usersCount = await this.prisma.user.count()
+		const storesCount = await this.prisma.store.count()
+
+		return usersCount === 0 && storesCount === 0
 	}
 }

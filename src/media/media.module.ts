@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common'
 import { PrismaService } from 'prisma.service'
 import { MessagesService } from 'src/languages/messages/messages.service'
-import { CloudinaryModule } from 'src/lib/cloudinary/cloudinary.module'
+import { CloudinaryModule } from 'src/libs/cloudinary/cloudinary.module'
 
 import { MediaController } from './media.controller'
 import { MediaService } from './media.service'

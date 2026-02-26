@@ -2,6 +2,7 @@
 	"not_found": {
 		"user": "User not found",
 		"color": "Color not found",
+		"token": "Token not found",
 		"category": "Category not found",
 		"exchange-rate": "Exchange rate not found",
 		"seo": "No data found for SEO",
@@ -15,7 +16,8 @@
 	},
 	"invalid_token": {
 		"access": "Invalid access token",
-		"refresh": "Invalid refresh token"
+		"refresh": "Invalid refresh token",
+		"expired": "Token has expired"
 	},
 	"already_exists": {
 		"user": "User already exists",
@@ -26,13 +28,16 @@
 		"currency": "A currency with this code already exists"
 	},
 	"required": {
-		"slug": "At least one translation is required"
+		"slug": "At least one translation is required",
+		"admin": "Administrator rights are required"
 	},
 	"conflict": {
-		"category": "Category cannot be its own parent"
+		"category": "Category cannot be its own parent",
+		"not-valid-password": "Invalid password"
 	},
 	"delete": {
 		"success": "{{item}} deleted successfully"
 	},
-	"not-verify": "User not verified"
+	"not-verify": "Account not verified. Please check your email for confirmation",
+	"verify": "User verified"
 }

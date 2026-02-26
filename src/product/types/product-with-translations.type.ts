@@ -1,4 +1,4 @@
-import { Media, ProductTranslation } from 'src/generated/prisma/client'
+import type { Media, ProductTranslation } from 'src/generated/prisma/client'
 
 export interface ProductWithTranslations {
 	id: string

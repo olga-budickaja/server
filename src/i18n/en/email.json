@@ -1,0 +1,16 @@
+{
+	"bootstrap": {
+		"preview": "Creating your first admin",
+		"title": "Create your first account",
+		"greeting": "Thank you for registering with TeoShops! To create your first account, please follow the link:",
+		"link": "Create an administrator",
+		"help": "If you have any difficulties, please contact support: "
+	},
+	"verification": {
+		"preview": "Account Verification",
+		"title": "Confirm your email",
+		"greeting": "Thank you for registering with {storeName}! To confirm your email address, please follow this link:",
+		"link": "Confirm email",
+		"help": "If you have any difficulties, please contact support: "
+	}
+}

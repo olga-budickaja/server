@@ -1,0 +1,137 @@
+import { MailerService } from '@nestjs-modules/mailer'
+import { Injectable, NotFoundException } from '@nestjs/common'
+import { ConfigService } from '@nestjs/config'
+import { render } from '@react-email/components'
+import { I18nService } from 'nestjs-i18n'
+import { PrismaService } from 'prisma.service'
+import { mapLanguage } from 'src/languages/utils/map-language.util'
+
+import { BoottstrapLoginTemplate } from './templates/bootstrap-login.template'
+import { VerificationTemplate } from './templates/verification.template'
+import { TextMessage } from './types/text-message-type'
+
+@Injectable()
+export class MailService {
+	public constructor(
+		private readonly mailerService: MailerService,
+		private readonly configService: ConfigService,
+		private readonly i18n: I18nService,
+		private readonly prismaService: PrismaService
+	) {}
+
+	async sendCreateAdmin(email: string, token: string, lang: string) {
+		const domain = this.configService.getOrThrow<string>('CLIENT_URL')
+
+		const textMessage = this.getTextsMessage('TeoShop', 'bootstrap', lang)
+
+		const dataMail = {
+			domain,
+			token,
+			support: 'tokostyle19@gmail.com',
+			colorButton: '#18b9ae',
+			textMessage
+		}
+
+		const html = await render(BoottstrapLoginTemplate(dataMail))
+
+		await this.sendMail(email, textMessage.preview, html)
+
+		return true
+	}
+
+	async sendVerificationToken(
+		email: string,
+		token: string,
+		storeId: string,
+		lang: string
+	) {
+		const domain = this.configService.getOrThrow<string>('CLIENT_URL')
+
+		const { storeName, support, colorButton } = await this.getStoreInfo(
+			storeId,
+			lang
+		)
+
+		const textMessage = this.getTextsMessage(
+			storeName,
+			'verification',
+			lang
+		)
+
+		const dataMail = {
+			storeId,
+			domain,
+			token,
+			support,
+			colorButton,
+			textMessage
+		}
+
+		const html = await render(VerificationTemplate(dataMail))
+
+		await this.sendMail(email, textMessage.preview, html)
+
+		return true
+	}
+
+	private getTextsMessage(
+		storeName: string,
+		source: string,
+		lang: string
+	): TextMessage {
+		return {
+			preview: this.i18n.translate(`email.${source}.preview`, {
+				lang
+			}),
+			title: this.i18n.translate(`email.${source}.title`, {
+				lang
+			}),
+			greeting: this.i18n.translate(`email.${source}.greeting`, {
+				lang,
+				args: { storeName }
+			}),
+			link: this.i18n.translate(`email.${source}.link`, { lang }),
+			help: this.i18n.translate(`email.${source}.help`, { lang })
+		}
+	}
+
+	private async getStoreInfo(
+		storeId: string,
+		lang: string
+	): Promise<{ storeName: string; support: string; colorButton: string }> {
+		const store = await this.prismaService.store.findUnique({
+			where: { id: storeId },
+			include: {
+				translations: {
+					where: { language: mapLanguage(lang) },
+					take: 1
+				},
+				colors: {
+					take: 1
+				}
+			}
+		})
+
+		const storeName = store?.translations[0].title ?? 'Example Name'
+		const support = store?.supportEmail ?? 'example@gmail.com'
+
+		if (!store?.colors?.[0].value) {
+			throw new NotFoundException(
+				'Base color for store not founded. Create base color'
+			)
+		}
+		const colorButton = store?.colors?.[0].value
+			? store?.colors?.[0].value
+			: '#18b9ae'
+
+		return { storeName, support, colorButton }
+	}
+
+	private sendMail(email: string, subject: string, html: string) {
+		return this.mailerService.sendMail({
+			to: email,
+			subject,
+			html
+		})
+	}
+}

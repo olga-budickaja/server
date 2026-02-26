@@ -13,7 +13,7 @@ export class FacebookStrategy extends PassportStrategy(Strategy, 'facebook') {
 			),
 			callbackURL: `${configService.getOrThrow('SERVER_URL')}/auth/facebook/callback`,
 			scope: ['email', 'public_profile'],
-			profileFields: ['id', 'emails', 'name', 'picture.type(large)'] // обов'язково для email
+			profileFields: ['id', 'emails', 'name', 'picture.type(large)']
 		})
 	}
 

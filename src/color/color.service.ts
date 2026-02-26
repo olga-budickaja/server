@@ -16,6 +16,7 @@ export class ColorService {
 	) {}
 
 	async getByStoreId(storeId: string, page = 1, limit = 10) {
+		await this.validateStore(storeId, 'en')
 		const skip = (page - 1) * limit
 		const colors = await this.prisma.color.findMany({
 			where: { storeId },
@@ -80,6 +81,7 @@ export class ColorService {
 	}
 
 	async create(storeId: string, dto: ColorDto, lang: string = 'en') {
+		await this.validateStore(storeId, 'en')
 		const exists = await this.prisma.color.findFirst({
 			where: {
 				value: dto.value
@@ -109,5 +111,17 @@ export class ColorService {
 	async delete(id: string, lang: string = 'en') {
 		await this.getById(id, lang)
 		return this.prisma.color.delete({ where: { id } })
+	}
+
+	private async validateStore(storeId: string, lang: string) {
+		const store = await this.prisma.store.findUnique({
+			where: { id: storeId }
+		})
+
+		if (!store) {
+			throw new NotFoundException(
+				this.messageService.notFound('store', lang)
+			)
+		}
 	}
 }

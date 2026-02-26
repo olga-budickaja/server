@@ -1,4 +1,5 @@
 import {
+	BadRequestException,
 	Body,
 	Controller,
 	Delete,
@@ -48,7 +49,24 @@ export class StoreController {
 		return this.storeService.getById(storeId, userId, lang)
 	}
 
-	@UsePipes(new ValidationPipe({ transform: true }))
+	@UsePipes(
+		new ValidationPipe({
+			transform: true,
+			whitelist: true,
+			forbidNonWhitelisted: true,
+			exceptionFactory: errors => {
+				const formatted = errors.map(err => ({
+					property: err.property,
+					constraints: err.constraints,
+					children: err.children
+				}))
+				return new BadRequestException({
+					message: 'Validation failed',
+					errors: formatted
+				})
+			}
+		})
+	)
 	@HttpCode(201)
 	@Auth()
 	@Roles('ADMIN')
@@ -61,7 +79,24 @@ export class StoreController {
 		return this.storeService.create(dto, userId, lang)
 	}
 
-	@UsePipes(new ValidationPipe({ transform: true }))
+	@UsePipes(
+		new ValidationPipe({
+			transform: true,
+			whitelist: true,
+			forbidNonWhitelisted: true,
+			exceptionFactory: errors => {
+				const formatted = errors.map(err => ({
+					property: err.property,
+					constraints: err.constraints,
+					children: err.children
+				}))
+				return new BadRequestException({
+					message: 'Validation failed',
+					errors: formatted
+				})
+			}
+		})
+	)
 	@HttpCode(201)
 	@Auth()
 	@Put('edit/:storeId')

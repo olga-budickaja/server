@@ -4,6 +4,7 @@ import {
 	NotFoundException
 } from '@nestjs/common'
 import { PrismaService } from 'prisma.service'
+import { EnumUserRole } from 'src/generated/prisma/enums'
 import { MessagesService } from 'src/languages/messages/messages.service'
 import { MediaService } from 'src/media/media.service'
 import { createSlug } from 'src/utils/slugify'
@@ -136,6 +137,22 @@ export class StoreService {
 	}
 
 	async create(dto: CreateStoreDto, ownerId: string, lang: string = 'en') {
+		const user = await this.prisma.user.findUnique({
+			where: { id: ownerId }
+		})
+
+		if (!user) {
+			throw new BadRequestException(
+				this.messageService.notFound('user', lang)
+			)
+		}
+
+		if (user?.role !== EnumUserRole.ADMIN) {
+			throw new BadRequestException(
+				this.messageService.required('admin', lang)
+			)
+		}
+
 		if (!dto.translations || dto.translations.length === 0) {
 			const message = this.messageService.required('slug', lang)
 			throw new BadRequestException(message)
@@ -149,6 +166,10 @@ export class StoreService {
 			data: {
 				ownerId,
 				baseCurrencyId: dto.baseCurrencyId,
+				name: dto.name,
+				supportEmail: dto.supportEmail,
+				contactEmail: dto.contactEmail,
+				address: dto.address ?? '',
 				translations: dto.translations
 					? {
 							create: dto.translations.map((t, i) => ({

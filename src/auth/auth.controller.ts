@@ -15,6 +15,7 @@ import {
 } from '@nestjs/common'
 import { AuthGuard } from '@nestjs/passport'
 import type { Request, Response } from 'express'
+import { REFRESH_TOKEN_NAME } from 'src/core/constants/token.constant'
 import { MessagesService } from 'src/languages/messages/messages.service'
 
 import { Lang } from '../languages/decorators/lang.decorator'
@@ -22,6 +23,7 @@ import { AuthService } from './auth.service'
 import { Auth } from './decorators/auth.decorator'
 import { Roles } from './decorators/role.decorstor'
 import { AuthDto } from './dto/auth.dto'
+import { addRefreshTokenToResponse } from './utils/token.util'
 
 @Controller('auth')
 export class AuthController {
@@ -32,7 +34,24 @@ export class AuthController {
 
 	@UsePipes(new ValidationPipe())
 	@HttpCode(200)
-	@Post('login')
+	@Post('bootstrap-login')
+	async loginAdmin(
+		@Body() dto: AuthDto,
+		@Lang() lang: string,
+		@Res({ passthrough: true }) res: Response
+	) {
+		const { refreshToken, ...response } = await this.authService.login(
+			dto,
+			lang
+		)
+
+		addRefreshTokenToResponse(res, refreshToken)
+
+		return response
+	}
+
+	@UsePipes(new ValidationPipe())
+	@HttpCode(200)
 	async login(
 		@Body() dto: AuthDto,
 		@Lang() lang: string,
@@ -43,7 +62,7 @@ export class AuthController {
 			lang
 		)
 
-		this.authService.addRefreshTokenToResponce(res, refreshToken)
+		addRefreshTokenToResponse(res, refreshToken)
 
 		return response
 	}
@@ -56,9 +75,9 @@ export class AuthController {
 		@Lang() lang: string,
 		@Res({ passthrough: true }) res: Response
 	) {
-		const refreshTokenFromCookies = req.cookies[
-			this.authService.REFRESH_TOKEN_NAME
-		] as string | undefined
+		const refreshTokenFromCookies = req.cookies[REFRESH_TOKEN_NAME] as
+			| string
+			| undefined
 
 		if (!refreshTokenFromCookies) {
 			this.authService.removeRefreshTokenFromResponce(res)
@@ -80,26 +99,26 @@ export class AuthController {
 		}
 
 		const { refreshToken, ...response } = tokens
-		this.authService.addRefreshTokenToResponce(res, refreshToken)
+		addRefreshTokenToResponse(res, refreshToken)
 		return response
 	}
 
 	@UsePipes(new ValidationPipe())
 	@HttpCode(200)
-	@Post('register')
+	@Post(':storeId/register')
 	async register(
+		@Param('storeId') storeId: string,
 		@Body() dto: AuthDto,
-		@Lang() lang: string,
-		@Res({ passthrough: true }) res: Response
+		@Lang() lang: string
 	) {
-		const { refreshToken, ...response } = await this.authService.register(
-			dto,
-			lang
-		)
+		return await this.authService.register(storeId, dto, lang)
+	}
 
-		this.authService.addRefreshTokenToResponce(res, refreshToken)
-
-		return response
+	@UsePipes(new ValidationPipe())
+	@HttpCode(200)
+	@Post('bootstrap-register')
+	async registerAdmin(@Body() dto: AuthDto) {
+		return await this.authService.registerAdmin(dto)
 	}
 
 	@Auth()
@@ -119,7 +138,6 @@ export class AuthController {
 
 	@Get('google/callback')
 	@UseGuards(AuthGuard('google'))
-	// eslint-disable-next-line @typescript-eslint/no-unused-vars
 	async googleAuthRedirect(
 		@Lang() lang: string,
 		@Req() req: Request,
@@ -128,7 +146,7 @@ export class AuthController {
 		const { refreshToken, ...response } =
 			await this.authService.validateOAuthLogin(req, lang)
 
-		this.authService.addRefreshTokenToResponce(res, refreshToken)
+		addRefreshTokenToResponse(res, refreshToken)
 
 		return res.redirect(
 			`${process.env.CLIENT_URL}/dashboard?accessToken=${response.accessToken}`
@@ -142,7 +160,6 @@ export class AuthController {
 
 	@Get('facebook/callback')
 	@UseGuards(AuthGuard('facebook'))
-	// eslint-disable-next-line @typescript-eslint/no-unused-vars
 	async faceitAuthRedirect(
 		@Lang() lang: string,
 		@Req() req: Request,
@@ -151,7 +168,7 @@ export class AuthController {
 		const { refreshToken, ...response } =
 			await this.authService.validateOAuthLogin(req, lang)
 
-		this.authService.addRefreshTokenToResponce(res, refreshToken)
+		addRefreshTokenToResponse(res, refreshToken)
 
 		return res.redirect(
 			`${process.env.CLIENT_URL}/dashboard?accessToken=${response.accessToken}`

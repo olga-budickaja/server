@@ -4,7 +4,7 @@ import {
 	NotFoundException
 } from '@nestjs/common'
 import { PrismaService } from 'prisma.service'
-import { Currency } from 'src/generated/prisma/client'
+import type { Currency } from 'src/generated/prisma/client'
 import { EnumCurrencyCode } from 'src/generated/prisma/enums'
 import { MessagesService } from 'src/languages/messages/messages.service'
 

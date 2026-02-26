@@ -16,6 +16,10 @@ export class MessagesService {
 		return this.i18n.translate(`messages.not_verify`, { lang })
 	}
 
+	verified(lang: string) {
+		return this.i18n.translate(`messages.verify`, { lang })
+	}
+
 	validationError(field: string, lang: string, args?: Record<string, any>) {
 		return this.i18n.translate(`validation.${field}`, {
 			lang,

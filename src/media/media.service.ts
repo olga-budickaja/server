@@ -13,7 +13,7 @@ import {
 } from 'src/generated/prisma/enums'
 import { MessagesService } from 'src/languages/messages/messages.service'
 import { mapLanguage } from 'src/languages/utils/map-language.util'
-import { CloudinaryService } from 'src/lib/cloudinary/cloudinary.service'
+import { CloudinaryService } from 'src/libs/cloudinary/cloudinary.service'
 
 import { ReorderMediaDto } from './dto/reorder-media.dto'
 import { UploadMediaDto } from './dto/upload-media.dto'

@@ -13,9 +13,9 @@ import {
 import { FileInterceptor, FilesInterceptor } from '@nestjs/platform-express'
 import { Auth } from 'src/auth/decorators/auth.decorator'
 import { Roles } from 'src/auth/decorators/role.decorstor'
-import { uploadOptions } from 'src/config/upload.config'
+import { uploadOptions } from 'src/core/config/upload.config'
 import { Lang } from 'src/languages/decorators/lang.decorator'
-import { CloudinaryService } from 'src/lib/cloudinary/cloudinary.service'
+import { CloudinaryService } from 'src/libs/cloudinary/cloudinary.service'
 
 import { ReorderMediaDto } from './dto/reorder-media.dto'
 import { UploadMediaDto } from './dto/upload-media.dto'

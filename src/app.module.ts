@@ -2,15 +2,18 @@ import { Module } from '@nestjs/common'
 import { ConfigModule } from '@nestjs/config'
 
 import { AuthModule } from './auth/auth.module'
+import { RecoveryModule } from './auth/recovery/recovery.module'
+import { VerificationModule } from './auth/verification/verification.module'
 import { BreadcrumbModule } from './breadcrumb/breadcrumb.module'
 import { CategoryModule } from './category/category.module'
 import { ColorModule } from './color/color.module'
-import { RedisModule } from './core/redis/redis.module'
 import { CurrencyModule } from './currency/currency.module'
 import { ExchangeRateModule } from './exchange-rate/exchange-rate.module'
 import { LanguageModule } from './languages/language.module'
 import { MessagesModule } from './languages/messages/messages.module'
-import { CloudinaryModule } from './lib/cloudinary/cloudinary.module'
+import { CloudinaryModule } from './libs/cloudinary/cloudinary.module'
+import { MailModule } from './libs/mail/mail.module'
+import { RedisModule } from './libs/redis/redis.module'
 import { MediaModule } from './media/media.module'
 import { OrderModule } from './order/order.module'
 import { ProductModule } from './product/product.module'
@@ -24,10 +27,11 @@ import { UserModule } from './user/user.module'
 
 @Module({
 	imports: [
-		ConfigModule.forRoot(),
+		ConfigModule.forRoot({ isGlobal: true }),
 		LanguageModule,
 		MessagesModule,
 		AuthModule,
+		VerificationModule,
 		UserModule,
 		ColorModule,
 		CategoryModule,
@@ -44,7 +48,9 @@ import { UserModule } from './user/user.module'
 		ExchangeRateModule,
 		ReviewModule,
 		BreadcrumbModule,
-		RedisModule
+		RedisModule,
+		MailModule,
+		RecoveryModule
 	]
 })
 export class AppModule {}
