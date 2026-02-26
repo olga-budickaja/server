@@ -18,7 +18,7 @@ async function bootstrap() {
 		exposedHeaders: ['Set-Cookie']
 	})
 
-	app.useGlobalPipes(new I18nValidationPipe())
+	// app.useGlobalPipes(new I18nValidationPipe())
 
 	await app.listen(process.env.SERVER_PORT ?? 5000)
 }

@@ -1,16 +1,23 @@
 {
 	"bootstrap": {
-		"preview": "Creating your first admin",
-		"title": "Create your first account",
-		"greeting": "Thank you for registering with TeoShops! To create your first account, please follow the link:",
-		"link": "Create an administrator",
-		"help": "If you have any difficulties, please contact support: "
+		"preview": "Create your first admin",
+		"title": "Set up your first account",
+		"greeting": "Thank you for registering with TeoShops! To set up your first admin account, please click the button below:",
+		"link": "Create Admin Account"
 	},
 	"verification": {
 		"preview": "Account Verification",
-		"title": "Confirm your email",
-		"greeting": "Thank you for registering with {storeName}! To confirm your email address, please follow this link:",
-		"link": "Confirm email",
-		"help": "If you have any difficulties, please contact support: "
+		"title": "Confirm Your Email Address",
+		"greeting": "Thank you for registering with {storeName}! To confirm your email address, please click the button below:",
+		"link": "Confirm Email"
+	},
+	"recovery": {
+		"preview": "Password Reset",
+		"title": "Password Reset Request",
+		"greeting": "You requested a password reset for your account.\n\n\nTo set a new password, please click the button below:",
+		"link": "Reset Password"
+	},
+	"footer": {
+		"help": "If you encounter any issues, please contact our support team: "
 	}
 }

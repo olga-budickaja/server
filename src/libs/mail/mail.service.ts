@@ -7,6 +7,7 @@ import { PrismaService } from 'prisma.service'
 import { mapLanguage } from 'src/languages/utils/map-language.util'
 
 import { BoottstrapLoginTemplate } from './templates/bootstrap-login.template'
+import { PassportRecoveryTemplate } from './templates/pasport-recovery.template'
 import { VerificationTemplate } from './templates/verification.template'
 import { TextMessage } from './types/text-message-type'
 
@@ -22,7 +23,7 @@ export class MailService {
 	async sendCreateAdmin(email: string, token: string, lang: string) {
 		const domain = this.configService.getOrThrow<string>('CLIENT_URL')
 
-		const textMessage = this.getTextsMessage('TeoShop', 'bootstrap', lang)
+		const textMessage = this.getTextsMessage('bootstrap', lang, 'TeoShop')
 
 		const dataMail = {
 			domain,
@@ -33,6 +34,33 @@ export class MailService {
 		}
 
 		const html = await render(BoottstrapLoginTemplate(dataMail))
+
+		await this.sendMail(email, textMessage.preview, html)
+
+		return true
+	}
+
+	async sendRecoveryPassword(
+		storeId: string,
+		email: string,
+		token: string,
+		lang: string
+	) {
+		const domain = this.configService.getOrThrow<string>('CLIENT_URL')
+
+		const { support, colorButton } = await this.getStoreInfo(storeId, lang)
+
+		const textMessage = this.getTextsMessage('recovery', lang)
+
+		const dataMail = {
+			domain,
+			token,
+			support,
+			colorButton,
+			textMessage
+		}
+
+		const html = await render(PassportRecoveryTemplate(dataMail))
 
 		await this.sendMail(email, textMessage.preview, html)
 
@@ -53,9 +81,9 @@ export class MailService {
 		)
 
 		const textMessage = this.getTextsMessage(
-			storeName,
 			'verification',
-			lang
+			lang,
+			storeName
 		)
 
 		const dataMail = {
@@ -75,9 +103,9 @@ export class MailService {
 	}
 
 	private getTextsMessage(
-		storeName: string,
 		source: string,
-		lang: string
+		lang: string,
+		storeName?: string
 	): TextMessage {
 		return {
 			preview: this.i18n.translate(`email.${source}.preview`, {
@@ -91,7 +119,7 @@ export class MailService {
 				args: { storeName }
 			}),
 			link: this.i18n.translate(`email.${source}.link`, { lang }),
-			help: this.i18n.translate(`email.${source}.help`, { lang })
+			help: this.i18n.translate(`email.footer.help`, { lang })
 		}
 	}
 

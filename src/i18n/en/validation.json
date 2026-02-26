@@ -4,5 +4,6 @@
 	"string": "Value must be a string",
 	"min_length": "This field must be at least {min} characters long",
 	"max_length": "This field must be no more than {max} characters long",
-	"data": "No data provided for update"
+	"data": "No data provided for update",
+	"not-repeat": "{resource} does not match"
 }

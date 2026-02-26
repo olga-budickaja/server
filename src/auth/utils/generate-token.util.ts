@@ -6,7 +6,7 @@ export async function generateToken(
 	prismaService: PrismaService,
 	userId: string,
 	type: TokenType,
-	isUUID: boolean = false
+	isUUID: boolean = true
 ) {
 	const token = isUUID
 		? crypto.randomUUID()
