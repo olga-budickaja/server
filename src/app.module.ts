@@ -24,6 +24,7 @@ import { StoreSeoModule } from './seo/store-seo/store-seo.module'
 import { StatisticsModule } from './statistics/statistics.module'
 import { StoreModule } from './store/store.module'
 import { UserModule } from './user/user.module'
+import { CronModule } from './libs/cron/cron.module';
 
 @Module({
 	imports: [
@@ -50,7 +51,8 @@ import { UserModule } from './user/user.module'
 		BreadcrumbModule,
 		RedisModule,
 		MailModule,
-		RecoveryModule
+		RecoveryModule,
+		CronModule
 	]
 })
 export class AppModule {}

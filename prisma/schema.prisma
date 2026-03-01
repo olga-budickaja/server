@@ -576,6 +576,8 @@ enum TokenType {
   EMAIL_VERIFY
   ADMIN_VERIFY
   PASSWORD_RESET
+  CHANGE_EMAIL
+  CHANGE_PASSWORD
 }
 
 enum EnumOrderStatus {

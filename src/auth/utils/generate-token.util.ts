@@ -10,7 +10,7 @@ export async function generateToken(
 ) {
 	const token = isUUID
 		? crypto.randomUUID()
-		: Math.floor(Math.random() * (10000000 - 100000) + 100000).toString()
+		: Math.floor(Math.random() * (1000000 - 100000) + 100000).toString()
 
 	const expiresIn = new Date(new Date().getTime() + 300000)
 

@@ -8,6 +8,7 @@ import { RedisService } from 'src/libs/redis/redis.service'
 import { UserModule } from 'src/user/user.module'
 import { UserService } from 'src/user/user.service'
 
+import { AccountModule } from './account/account.module'
 import { AuthController } from './auth.controller'
 import { AuthService } from './auth.service'
 // import { AppleStrategy } from './strategies/apple.strategy'
@@ -25,7 +26,8 @@ import { VerificationService } from './verification/verification.service'
 			imports: [ConfigModule],
 			inject: [ConfigService],
 			useFactory: getJwtConfig
-		})
+		}),
+		AccountModule
 	],
 	controllers: [AuthController],
 	providers: [

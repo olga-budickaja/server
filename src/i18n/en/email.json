@@ -17,6 +17,22 @@
 		"greeting": "You requested a password reset for your account.\n\n\nTo set a new password, please click the button below:",
 		"link": "Reset Password"
 	},
+	"change": {
+		"email": {
+			"preview": "Email Change",
+			"title": "Email Change Request",
+			"greeting": "You have initiated the email change process on the {name} platform. If it wasn't you, simply ignore this notification."
+		},
+		"password": {
+			"preview": "Password Change",
+			"title": "Password Change Request",
+			"greeting": "You initiated the password change process on the {name} platform. If it wasn't you, simply ignore this notification."
+		}
+	},
+	"pin": {
+		"title": "Confirmation Code:",
+		"info": "This code is valid for 5 minutes."
+	},
 	"footer": {
 		"help": "If you encounter any issues, please contact our support team: "
 	}

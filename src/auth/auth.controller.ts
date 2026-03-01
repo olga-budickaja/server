@@ -1,4 +1,5 @@
 import {
+	BadRequestException,
 	Body,
 	Controller,
 	Delete,
@@ -16,13 +17,17 @@ import {
 import { AuthGuard } from '@nestjs/passport'
 import type { Request, Response } from 'express'
 import { REFRESH_TOKEN_NAME } from 'src/core/constants/token.constant'
+import type { User } from 'src/generated/prisma/client'
 import { MessagesService } from 'src/languages/messages/messages.service'
+import { CurrentUser } from 'src/user/decorators/user.decorator'
 
 import { Lang } from '../languages/decorators/lang.decorator'
 import { AuthService } from './auth.service'
 import { Auth } from './decorators/auth.decorator'
 import { Roles } from './decorators/role.decorstor'
 import { AuthDto } from './dto/auth.dto'
+import { ChangeEmailDto } from './dto/change-email.dto'
+import { ChangePasswordDto } from './dto/change-password.dto'
 import { addRefreshTokenToResponse } from './utils/token.util'
 
 @Controller('auth')
@@ -32,7 +37,7 @@ export class AuthController {
 		private readonly messageService: MessagesService
 	) {}
 
-	@UsePipes(new ValidationPipe())
+	@UsePipes(new ValidationPipe({ transform: true }))
 	@HttpCode(200)
 	@Post('bootstrap-login')
 	async loginAdmin(
@@ -50,7 +55,7 @@ export class AuthController {
 		return response
 	}
 
-	@UsePipes(new ValidationPipe())
+	@UsePipes(new ValidationPipe({ transform: true }))
 	@HttpCode(200)
 	@Post('login')
 	async login(
@@ -68,7 +73,7 @@ export class AuthController {
 		return response
 	}
 
-	@UsePipes(new ValidationPipe())
+	@UsePipes(new ValidationPipe({ transform: true }))
 	@HttpCode(200)
 	@Post('login/access-token')
 	async getNewToken(
@@ -104,7 +109,7 @@ export class AuthController {
 		return response
 	}
 
-	@UsePipes(new ValidationPipe())
+	@UsePipes(new ValidationPipe({ transform: true }))
 	@HttpCode(200)
 	@Post(':storeId/register')
 	async register(
@@ -115,7 +120,65 @@ export class AuthController {
 		return await this.authService.register(storeId, dto, lang)
 	}
 
-	@UsePipes(new ValidationPipe())
+	@Auth()
+	@UsePipes(
+		new ValidationPipe({
+			transform: true,
+			whitelist: true,
+			forbidNonWhitelisted: true,
+			exceptionFactory: errors => {
+				const formatted = errors.map(err => ({
+					property: err.property,
+					constraints: Object.fromEntries(
+						Object.entries(err.constraints || {}).map(
+							([key, value]) => {
+								const val = value as
+									| string
+									| ((args: any) => string) // явне приведення
+								return [
+									key,
+									typeof val === 'function'
+										? val({} as any)
+										: val
+								]
+							}
+						)
+					),
+					children: err.children
+				}))
+
+				return new BadRequestException({
+					message: 'Validation failed',
+					errors: formatted
+				})
+			}
+		})
+	)
+	@HttpCode(200)
+	@Post(':storeId/change-email')
+	async changeEmail(
+		@Param('storeId') storeId: string,
+		@CurrentUser() user: User,
+		@Body() dto: ChangeEmailDto,
+		@Lang() lang: string
+	) {
+		return await this.authService.changeEmail(storeId, user, dto, lang)
+	}
+
+	@Auth()
+	@UsePipes(new ValidationPipe({ transform: true }))
+	@HttpCode(200)
+	@Post(':storeId/change-password')
+	async changePassword(
+		@Param('storeId') storeId: string,
+		@CurrentUser() user: User,
+		@Body() dto: ChangePasswordDto,
+		@Lang() lang: string
+	) {
+		return await this.authService.changePassword(user, storeId, dto, lang)
+	}
+
+	@UsePipes(new ValidationPipe({ transform: true }))
 	@HttpCode(200)
 	@Post('bootstrap-register')
 	async registerAdmin(@Body() dto: AuthDto) {

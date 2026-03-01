@@ -14,13 +14,22 @@ import {
 	EXPIRE_DAY_REFRESH_TOKEN,
 	REFRESH_TOKEN_NAME
 } from 'src/core/constants/token.constant'
-import { AuthProvider, EnumUserRole } from 'src/generated/prisma/enums'
+import type { User } from 'src/generated/prisma/client'
+import {
+	AuthProvider,
+	EnumUserRole,
+	TokenType
+} from 'src/generated/prisma/enums'
 import { MessagesService } from 'src/languages/messages/messages.service'
 import { ResourceType } from 'src/languages/types/language.type'
+import { MailService } from 'src/libs/mail/mail.service'
 import { RedisService } from 'src/libs/redis/redis.service'
 import { UserService } from 'src/user/user.service'
 
 import { AuthDto } from './dto/auth.dto'
+import { ChangeEmailDto } from './dto/change-email.dto'
+import { ChangePasswordDto } from './dto/change-password.dto'
+import { generateToken } from './utils/generate-token.util'
 import { issueTokens } from './utils/token.util'
 import { VerificationService } from './verification/verification.service'
 
@@ -37,6 +46,7 @@ export class AuthService {
 		private readonly redisService: RedisService,
 		private readonly jwt: JwtService,
 		private readonly verificationService: VerificationService,
+		private readonly mailService: MailService,
 		private readonly userService: UserService,
 		private readonly prisma: PrismaService,
 		private readonly configService: ConfigService
@@ -187,6 +197,87 @@ export class AuthService {
 		return { message }
 	}
 
+	async changeEmail(
+		storeId: string,
+		user: User,
+		dto: ChangeEmailDto,
+		lang: string
+	) {
+		if (!dto.pin) {
+			await this.generatePin(
+				'email',
+				TokenType.CHANGE_EMAIL,
+				user.id,
+				storeId,
+				user.email,
+				lang
+			)
+		}
+
+		await this.prisma.user.update({
+			where: {
+				id: user.id
+			},
+			data: {
+				email: dto.email
+			}
+		})
+
+		return true
+	}
+
+	async changePassword(
+		user: User,
+		storeId: string,
+		dto: ChangePasswordDto,
+		lang: string
+	) {
+		if (dto.pin && dto.pin.length > 0) {
+			const token = await this.prisma.token.findFirst({
+				where: {
+					type: TokenType.CHANGE_PASSWORD,
+					token: dto.pin,
+					userId: user.id,
+					expiresIn: { gt: new Date() }
+				}
+			})
+
+			if (!token) {
+				throw new UnauthorizedException(
+					this.messagesService.conflict('not-valid-pin', lang)
+				)
+			}
+		} else {
+			const isValidPassword = user.password
+				? await verify(user.password, dto.oldPassword)
+				: false
+
+			if (!isValidPassword) {
+				throw new UnauthorizedException(
+					this.messagesService.conflict('not-valid-password', lang)
+				)
+			}
+
+			await this.generatePin(
+				'password',
+				TokenType.CHANGE_PASSWORD,
+				user.id,
+				storeId,
+				user.email,
+				lang
+			)
+
+			return { message: 'PIN has been sent to your email' }
+		}
+
+		await this.prisma.user.update({
+			where: { id: user.id },
+			data: { password: await hash(dto.newPassword) }
+		})
+
+		return { message: 'Password changed successfully' }
+	}
+
 	async getNewTokens(refreshToken: string, lang: string = 'en') {
 		let payload: { id: string }
 
@@ -226,6 +317,28 @@ export class AuthService {
 		)
 	}
 
+	private async generatePin(
+		source: 'email' | 'password',
+		type: TokenType,
+		userId: string,
+		storeId: string,
+		email: string,
+		lang: string
+	) {
+		const pin = await generateToken(this.prisma, userId, type, false)
+
+		await this.mailService.sendChangePin(
+			source,
+			email,
+			pin.token,
+			storeId,
+			lang
+		)
+		return {
+			message: this.messagesService.notFound('pin', lang)
+		}
+	}
+
 	private async validateUser(dto: AuthDto, lang: string) {
 		const user = await this.prisma.user.findUnique({
 			where: {
@@ -245,18 +358,7 @@ export class AuthService {
 		}
 
 		if (user.provider !== AuthProvider.LOCAL) {
-			if (!user.password) {
-				throw new UnauthorizedException(
-					this.messagesService.conflict('not-valid-password', lang)
-				)
-			}
-			const isPasswordValid = await verify(user.password, dto.password)
-
-			if (!isPasswordValid) {
-				throw new UnauthorizedException(
-					this.messagesService.conflict('not-valid-password', lang)
-				)
-			}
+			await this.validatePassword(user, dto.password, lang)
 		}
 
 		return user
@@ -309,6 +411,21 @@ export class AuthService {
 			sameSite: 'none',
 			maxAge: 1000 * 60 * 60 * 24 * Number(EXPIRE_DAY_REFRESH_TOKEN)
 		})
+	}
+
+	private async validatePassword(user: User, password: string, lang: string) {
+		if (!user.password) {
+			throw new UnauthorizedException(
+				this.messagesService.conflict('not-valid-password', lang)
+			)
+		}
+		const isPasswordValid = await verify(user.password, password)
+
+		if (!isPasswordValid) {
+			throw new UnauthorizedException(
+				this.messagesService.conflict('not-valid-password', lang)
+			)
+		}
 	}
 
 	private async isSystemEmpty() {

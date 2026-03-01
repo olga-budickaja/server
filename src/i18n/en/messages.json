@@ -12,7 +12,8 @@
 		"data": "No data provided for update",
 		"currency": "No such currency found",
 		"staffs": "No userIds provided",
-		"invalid-list": "Invalid list"
+		"invalid-list": "Invalid list",
+		"pin": "Enter the code we sent to your email address"
 	},
 	"invalid_token": {
 		"access": "Invalid access token",

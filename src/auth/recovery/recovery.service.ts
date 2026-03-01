@@ -4,7 +4,6 @@ import {
 	NotFoundException
 } from '@nestjs/common'
 import { hash } from 'argon2'
-import type { Request } from 'express'
 import { PrismaService } from 'prisma.service'
 import { TokenType } from 'src/generated/prisma/enums'
 import { MessagesService } from 'src/languages/messages/messages.service'

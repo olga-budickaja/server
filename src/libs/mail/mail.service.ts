@@ -7,9 +7,10 @@ import { PrismaService } from 'prisma.service'
 import { mapLanguage } from 'src/languages/utils/map-language.util'
 
 import { BoottstrapLoginTemplate } from './templates/bootstrap-login.template'
+import ChangeTemplate from './templates/change.template'
 import { PassportRecoveryTemplate } from './templates/pasport-recovery.template'
 import { VerificationTemplate } from './templates/verification.template'
-import { TextMessage } from './types/text-message-type'
+import { TextMessage } from './types/text-message.type'
 
 @Injectable()
 export class MailService {
@@ -102,6 +103,38 @@ export class MailService {
 		return true
 	}
 
+	async sendChangePin(
+		source: string,
+		email: string,
+		pin: string,
+		storeId: string,
+		lang: string
+	) {
+		const { storeName, support, colorButton } = await this.getStoreInfo(
+			storeId,
+			lang
+		)
+
+		const textMessage = this.getTextsMessage(
+			`change.${source}`,
+			lang,
+			storeName
+		)
+
+		const dataMail = {
+			pin,
+			support,
+			colorButton,
+			textMessage
+		}
+
+		const html = await render(ChangeTemplate(dataMail))
+
+		await this.sendMail(email, textMessage.preview, html)
+
+		return true
+	}
+
 	private getTextsMessage(
 		source: string,
 		lang: string,
@@ -119,7 +152,11 @@ export class MailService {
 				args: { storeName }
 			}),
 			link: this.i18n.translate(`email.${source}.link`, { lang }),
-			help: this.i18n.translate(`email.footer.help`, { lang })
+			help: this.i18n.translate(`email.footer.help`, { lang }),
+			pin: {
+				title: this.i18n.translate('email.pin.title', { lang }),
+				info: this.i18n.translate('email.pin.info', { lang })
+			}
 		}
 	}
 
@@ -140,7 +177,7 @@ export class MailService {
 			}
 		})
 
-		const storeName = store?.translations[0].title ?? 'Example Name'
+		const storeName = store?.name ?? 'Example Name'
 		const support = store?.supportEmail ?? 'example@gmail.com'
 
 		if (!store?.colors?.[0].value) {
