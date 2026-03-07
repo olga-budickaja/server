@@ -15,8 +15,8 @@ export class ColorService {
 		private readonly messageService: MessagesService
 	) {}
 
-	async getByStoreId(storeId: string, page = 1, limit = 10) {
-		await this.validateStore(storeId, 'en')
+	async getByStoreId(storeId: string, lang: string, page = 1, limit = 10) {
+		await this.validateStore(storeId, lang)
 		const skip = (page - 1) * limit
 		const colors = await this.prisma.color.findMany({
 			where: { storeId },
@@ -81,7 +81,7 @@ export class ColorService {
 	}
 
 	async create(storeId: string, dto: ColorDto, lang: string = 'en') {
-		await this.validateStore(storeId, 'en')
+		await this.validateStore(storeId, lang)
 		const exists = await this.prisma.color.findFirst({
 			where: {
 				value: dto.value

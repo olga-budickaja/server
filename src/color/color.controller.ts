@@ -28,13 +28,19 @@ export class ColorController {
 	@Get(':storeId')
 	async getByStoreId(
 		@Param('storeId') storeId: string,
+		@Lang() lang: string,
 		@Query('page') page: string,
 		@Query('limit') limit: string
 	) {
 		const pageNumber = parseInt(page) || 1
 		const limitNumber = parseInt(limit) || 10
 
-		return this.colorService.getByStoreId(storeId, pageNumber, limitNumber)
+		return this.colorService.getByStoreId(
+			storeId,
+			lang,
+			pageNumber,
+			limitNumber
+		)
 	}
 
 	@Auth()
@@ -44,7 +50,7 @@ export class ColorController {
 		return this.colorService.getById(id, lang)
 	}
 
-	@UsePipes(new ValidationPipe())
+	@UsePipes(new ValidationPipe({ transform: true }))
 	@Auth()
 	@Roles('ADMIN', 'CONTENT_MANAGER')
 	@Post(':storeId')

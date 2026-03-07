@@ -1,19 +1,19 @@
 {
 	"not_found": {
-		"user": "User not found",
-		"color": "Color not found",
-		"token": "Token not found",
-		"category": "Category not found",
-		"exchange-rate": "Exchange rate not found",
-		"seo": "No data found for SEO",
+		"user": "User not found or access denied",
+		"color": "Color not found or access denied",
+		"token": "Token not found or access denied",
+		"category": "Category not found or access denied",
+		"exchange-rate": "Exchange rate not found or access denied",
+		"seo": "SEO data not found or access denied",
 		"store": "Store not found or access denied",
-		"product": "Product not found",
-		"parent-category": "Parent category not found",
-		"data": "No data provided for update",
-		"currency": "No such currency found",
-		"staffs": "No userIds provided",
-		"invalid-list": "Invalid list",
-		"pin": "Enter the code we sent to your email address"
+		"product": "Product not found or access denied",
+		"parent-category": "Parent category not found or access denied",
+		"data": "Data to update not provided or access denied",
+		"currency": "Such currency not found or access denied",
+		"staffs": "User IDs not provided or access denied",
+		"invalid-list": "Invalid list or access denied",
+		"pin": "Enter the code that was sent to your email mail"
 	},
 	"invalid_token": {
 		"access": "Invalid access token",
@@ -23,6 +23,7 @@
 	"already_exists": {
 		"user": "User already exists",
 		"color": "Color already exists",
+		"size": "Size already exists",
 		"category": "Category already exists",
 		"seo": "Data for SEO already exists",
 		"exchange-rate": "Exchange Rate already exists",

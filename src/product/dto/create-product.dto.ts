@@ -9,7 +9,16 @@ import {
 	IsString,
 	ValidateNested
 } from 'class-validator'
-import { EnumLanguage, PriceType } from 'src/generated/prisma/enums'
+import {
+	EnumLanguage,
+	Gender,
+	Material,
+	PriceType,
+	Season,
+	SleeveLength,
+	Style,
+	WarmLevel
+} from 'src/generated/prisma/enums'
 
 class ProductTranslationDto {
 	@IsEnum(EnumLanguage)
@@ -18,18 +27,12 @@ class ProductTranslationDto {
 	@IsString()
 	title!: string
 
-	@IsString()
-	slug!: string
-
 	@IsOptional()
 	@IsString()
 	description?: string
 }
 
 class ProductPriceDto {
-	@IsString()
-	storeId!: string
-
 	@IsString()
 	currencyId!: string
 
@@ -78,10 +81,6 @@ class ProductPromotionItemDto {
 export class CreateProductDto {
 	@IsOptional()
 	@IsString()
-	storeId?: string
-
-	@IsOptional()
-	@IsString()
 	categoryId?: string
 
 	@IsOptional()
@@ -128,6 +127,33 @@ export class CreateProductDto {
 	@ValidateNested({ each: true })
 	@Type(() => ProductPromotionItemDto)
 	promotionItems?: ProductPromotionItemDto[]
+
+	@IsOptional()
+	@IsEnum(Style)
+	style?: Style
+
+	@IsOptional()
+	@IsEnum(Season)
+	season?: Season
+
+	@IsOptional()
+	@IsEnum(SleeveLength)
+	sleeveLength?: SleeveLength
+
+	@IsOptional()
+	@IsEnum(Material)
+	material?: Material
+
+	@IsOptional()
+	@IsEnum(WarmLevel)
+	warmLevel?: WarmLevel
+
+	@IsOptional()
+	@IsEnum(Gender)
+	gender?: Gender
+
+	@IsOptional()
+	extraAttributes?: Record<string, any>
 }
 
 export class UpdateProductDto extends CreateProductDto {}

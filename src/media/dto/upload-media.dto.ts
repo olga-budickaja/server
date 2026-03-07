@@ -28,11 +28,11 @@ export class MediaTranslationDto {
 export class UploadMediaDto {
 	@IsString()
 	@IsNotEmpty()
-	objectId!: string
+	objectId: string
 
 	@IsEnum(ObjectType)
 	@IsNotEmpty()
-	objectType!: ObjectType
+	objectType: ObjectType
 
 	@IsEnum(MediaType)
 	@IsOptional()

@@ -166,33 +166,56 @@ model StoreStaff {
 }
 
 model Product {
-  id                    String                 @id @default(cuid())
-  storeId               String?                @map("store_id")
-  categoryId            String?                @map("category_id")
-  userId                String?                @map("user_id")
-  order                 Int?
-  isActive              Boolean                @default(true)
-  isFeatured            Boolean                @default(false)
-  createdAt             DateTime               @default(now()) @map("created_at")
-  updatedAt             DateTime               @updatedAt() @map("updated_at")
+  id         String   @id @default(cuid())
+  storeId    String?  @map("store_id")
+  categoryId String?  @map("category_id")
+  order      Int?
+  isActive   Boolean  @default(true)
+  isFeatured Boolean  @default(false)
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt() @map("updated_at")
+
+  style           Style?
+  season          Season?
+  sleeveLength    SleeveLength? @map("sleeve_length")
+  material        Material?
+  warmLevel       WarmLevel?    @map("warm_level")
+  gender          Gender?
+  extraAttributes Json?         @map("extra_attributes")
+
   orders                OrderItem[]
   prices                ProductPrice[]
   translations          ProductTranslation[]
-  promoutions           ProductPromotion[]
+  promotions            ProductPromotion[]
   category              Category?              @relation(fields: [categoryId], references: [id], onDelete: Cascade)
   store                 Store?                 @relation(fields: [storeId], references: [id], onDelete: Cascade)
-  user                  User?                  @relation(fields: [userId], references: [id], onDelete: Cascade)
   relatedFrom           RelatedProduct[]       @relation("RelatedFrom")
   relatedTo             RelatedProduct[]       @relation("RelatedTo")
   reviews               Review[]
   seo                   ProductSeo[]
-  bundleItems           BundleItem[]
+  bundleItemsAsBundle   BundleItem[]           @relation("BundleToItems") // комплект → його товари
+  bundleItemsAsProduct  BundleItem[]           @relation("ProductInBundle") // товар → у яких комплектах він є
   color                 Color?                 @relation(fields: [colorId], references: [id])
-  colorId               String?
+  colorId               String?                @map("color_id")
   productVariants       ProductVariant[]
   productPromotionItems ProductPromotionItem[]
+  group                 ProductGroup?          @relation(fields: [groupId], references: [id])
+  groupId               String?                @map("group_id")
+  user                  User?                  @relation(fields: [userId], references: [id])
+  userId                String?                @map("user_id")
+  isBundle              Boolean                @default(false) @map("is_bundle")
 
   @@map("products")
+}
+
+model ProductGroup {
+  id        String    @id @default(cuid())
+  storeId   String?   @map("store_id")
+  products  Product[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt()
+
+  @@map("product_groups")
 }
 
 model Currency {
@@ -251,9 +274,9 @@ model ProductPromotion {
   isActive    Boolean       @default(true)
   description String?
 
-  products   Product[] // прямі товари
-  categories Category[]      @relation("CategoryPromotions") // акції на категорії
-  bundles    ProductBundle[] // акції на комплекти
+  products    Product[] // прямі товари
+  categories  Category[]   @relation("CategoryPromotions") // акції на категорії
+  bundleItems BundleItem[] // акції на комплекти
 
   createdAt             DateTime               @default(now()) @map("created_at")
   updatedAt             DateTime               @updatedAt() @map("updated_at")
@@ -299,32 +322,19 @@ model RelatedProduct {
   @@map("related_products")
 }
 
-model ProductBundle {
-  id          String  @id @default(cuid())
-  name        String
-  price       Float?
-  promotionId String? // якщо на весь комплект діє акція
-
-  items     BundleItem[]
-  promotion ProductPromotion? @relation(fields: [promotionId], references: [id], onDelete: Cascade)
-
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt() @map("updated_at")
-
-  @@map("product_bandle")
-}
-
 model BundleItem {
   id        String @id @default(cuid())
   bundleId  String
   productId String
   quantity  Int
 
-  bundle  ProductBundle @relation(fields: [bundleId], references: [id], onDelete: Cascade)
-  product Product       @relation(fields: [productId], references: [id])
+  bundle  Product @relation("BundleToItems", fields: [bundleId], references: [id])
+  product Product @relation("ProductInBundle", fields: [productId], references: [id])
 
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt() @map("updated_at")
+  createdAt          DateTime          @default(now()) @map("created_at")
+  updatedAt          DateTime          @updatedAt() @map("updated_at")
+  productPromotion   ProductPromotion? @relation(fields: [productPromotionId], references: [id])
+  productPromotionId String?
 
   @@map("bandle_item")
 }
@@ -621,6 +631,7 @@ enum PriceType {
 enum ObjectType {
   STORE
   PRODUCT
+  BUNDLE
   CATEGORY
   COLOR
 }
@@ -659,4 +670,51 @@ enum RelatedType {
   ACCESSORY
   UPSELL
   CROSS_SELL
+}
+
+enum Style {
+  CLASSIC
+  SPORT
+  OVERSIZE
+  FITTED
+  HOODIE
+  SWEATER
+  VEST
+}
+
+enum Season {
+  WINTER
+  DEMI
+  SUMMER
+  ALL_SEASON
+}
+
+enum SleeveLength {
+  SLEEVELESS // без рукавів
+  SHORT // короткий
+  LONG // довгий
+  THREE_QUARTER // 3/4 рукав
+}
+
+enum Material {
+  COTTON
+  WOOL
+  FLEECE
+  KNIT
+  WATERPROOF
+  POLYESTER
+  MIX
+}
+
+enum WarmLevel {
+  LIGHT
+  MEDIUM
+  WARM
+  EXTRA_WARM
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  UNISEX
 }

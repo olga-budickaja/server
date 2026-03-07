@@ -39,6 +39,14 @@ export class MediaService {
 		return media
 	}
 
+	async findByObjectId(objectId: string) {
+		const medias = await this.prisma.media.findMany({
+			where: { id: objectId }
+		})
+
+		return medias
+	}
+
 	async uploadFile(
 		file: Express.Multer.File,
 		dto: UploadMediaDto,

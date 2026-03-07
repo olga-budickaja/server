@@ -8,7 +8,7 @@ import { PrismaService } from 'prisma.service'
 import { MessagesService } from 'src/languages/messages/messages.service'
 import { mapLanguage } from 'src/languages/utils/map-language.util'
 import { MediaService } from 'src/media/media.service'
-import { createSlug } from 'src/utils/slugify'
+import { generateUniqueSlug } from 'src/utils/generate-unique-slug'
 
 import { BreadcrumbItem } from '../types/breadcrumb.type'
 import { CreateCategoryDto } from './dto/create-category.dto'
@@ -89,7 +89,7 @@ export class CategoryService {
 		}
 
 		const breadcrumbs: BreadcrumbItem[] = []
-		let parentId: string | null = current.parentId as string | null
+		let parentId: string | null = current.parentId
 
 		while (parentId) {
 			const parent = map.get(parentId)
@@ -105,7 +105,7 @@ export class CategoryService {
 				slug: translation?.slug ?? ''
 			})
 
-			parentId = parent.parentId as string | null
+			parentId = parent.parentId
 		}
 
 		const currentTranslation = current.translations.find(
@@ -186,8 +186,9 @@ export class CategoryService {
 			}
 		}
 
-		const slugs = await this.generateUniqueSlug(
-			dto.translations.map(t => t.title)
+		const slugs = await generateUniqueSlug(
+			dto.translations.map(t => t.title),
+			this.prisma
 		)
 
 		return this.prisma.category.create({
@@ -240,7 +241,10 @@ export class CategoryService {
 		const translationsData = dto.translations
 			? await Promise.all(
 					dto.translations.map(async t => {
-						const [slug] = await this.generateUniqueSlug([t.title])
+						const [slug] = await generateUniqueSlug(
+							[t.title],
+							this.prisma
+						)
 						return {
 							storeId: t.storeId,
 							language: t.language,
@@ -316,39 +320,6 @@ export class CategoryService {
 		return this.prisma.category.delete({
 			where: { id: categoryId }
 		})
-	}
-
-	private async generateUniqueSlug(titles: string[]): Promise<string[]> {
-		const slugs: string[] = []
-
-		for (const title of titles) {
-			const baseSlug = createSlug(title)
-			let slug = baseSlug
-			let count = 1
-
-			while (true) {
-				const [cat, prod, store] = await Promise.all([
-					this.prisma.category.findFirst({
-						where: { translations: { some: { slug } } }
-					}),
-					this.prisma.product.findFirst({
-						where: { translations: { some: { slug } } }
-					}),
-					this.prisma.store.findFirst({
-						where: { translations: { some: { slug } } }
-					})
-				])
-
-				if (!cat && !prod && !store) break
-
-				slug = `${baseSlug}-${count}`
-				count++
-			}
-
-			slugs.push(slug)
-		}
-
-		return slugs
 	}
 
 	private async findCategoriesWithMedia(
