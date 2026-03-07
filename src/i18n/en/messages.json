@@ -4,6 +4,7 @@
 		"color": "Color not found or access denied",
 		"token": "Token not found or access denied",
 		"category": "Category not found or access denied",
+		"attribute": "No such attribute found. Create a new one.",
 		"exchange-rate": "Exchange rate not found or access denied",
 		"seo": "SEO data not found or access denied",
 		"store": "Store not found or access denied",

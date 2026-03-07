@@ -8,12 +8,12 @@ import { PrismaService } from 'prisma.service'
 import { MessagesService } from 'src/languages/messages/messages.service'
 import { mapLanguage } from 'src/languages/utils/map-language.util'
 import { MediaService } from 'src/media/media.service'
+import { ProductService } from 'src/product/product.service'
 import { generateUniqueSlug } from 'src/utils/generate-unique-slug'
 
 import { BreadcrumbItem } from '../types/breadcrumb.type'
-import { CreateCategoryDto } from './dto/create-category.dto'
+import { CreateCategoryDto, UpdateCategoryDto } from './dto/create-category.dto'
 import { ReorderCategoryDto } from './dto/reorder-category.dto'
-import { UpdateCategoryDto } from './dto/update-category.dto'
 import { CategoryWithTranslations } from './types/category-with-translations.type'
 
 @Injectable()
@@ -21,14 +21,17 @@ export class CategoryService {
 	constructor(
 		private prisma: PrismaService,
 		private readonly messageService: MessagesService,
-		private readonly mediaService: MediaService
+		private readonly mediaService: MediaService,
+		private readonly productSevice: ProductService
 	) {}
 
-	async getAllCategoriesForAdmin(storeId: string) {
+	async getAllCategoriesForAdmin(storeId: string, lang: string) {
+		await this.productSevice.validateStore(storeId, lang)
 		const categories = await this.prisma.category.findMany({
 			where: { storeId },
 			include: {
 				translations: true,
+				attributes: true,
 				seo: true,
 				parent: true
 			}
@@ -43,7 +46,18 @@ export class CategoryService {
 			include: {
 				translations: true,
 				seo: true,
-				parent: true
+				parent: true,
+				attributes: {
+					include: {
+						attribute: {
+							include: {
+								translations: {
+									where: { language: mapLanguage(lang) } //
+								}
+							}
+						}
+					}
+				}
 			}
 		})
 
@@ -128,7 +142,8 @@ export class CategoryService {
 			},
 			include: {
 				seo: true,
-				translations: true
+				translations: true,
+				attributes: true
 			}
 		})
 
@@ -195,6 +210,7 @@ export class CategoryService {
 			data: {
 				storeId,
 				order: dto.order ? dto.order : 1,
+
 				translations: dto.translations
 					? {
 							create: dto.translations.map((t, i) => ({
@@ -205,11 +221,22 @@ export class CategoryService {
 								slug: slugs[i]
 							}))
 						}
+					: undefined,
+				attributes: dto.attributeIds?.length
+					? {
+							createMany: {
+								data: dto.attributeIds.map(attributeId => ({
+									attributeId,
+									isRequired: false
+								}))
+							}
+						}
 					: undefined
 			},
 			include: {
 				translations: true,
-				parent: true
+				parent: true,
+				attributes: true
 			}
 		})
 	}
@@ -266,11 +293,23 @@ export class CategoryService {
 							deleteMany: {},
 							create: translationsData
 						}
+					: undefined,
+				attributes: dto.attributeIds
+					? {
+							deleteMany: {},
+							createMany: {
+								data: dto.attributeIds.map(attributeId => ({
+									attributeId,
+									isRequired: dto.isRequired ?? false
+								}))
+							}
+						}
 					: undefined
 			},
 			include: {
 				translations: true,
 				parent: true,
+				attributes: true,
 				children: true,
 				seo: true
 			}

@@ -9,6 +9,7 @@ import { ProductService } from './product.service'
 @Module({
 	imports: [MediaModule],
 	controllers: [ProductController],
-	providers: [ProductService, PrismaService, MessagesService]
+	providers: [ProductService, PrismaService, MessagesService],
+	exports: [ProductService]
 })
 export class ProductModule {}

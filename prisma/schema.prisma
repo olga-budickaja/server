@@ -65,6 +65,7 @@ model Store {
   owner          User?              @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   seo            StoreSeo[]
   contact        Contact?
+  attributes     Attribute[]
 
   @@map("stores")
 }
@@ -175,43 +176,146 @@ model Product {
   createdAt  DateTime @default(now()) @map("created_at")
   updatedAt  DateTime @updatedAt() @map("updated_at")
 
-  style           Style?
-  season          Season?
-  sleeveLength    SleeveLength? @map("sleeve_length")
-  material        Material?
-  warmLevel       WarmLevel?    @map("warm_level")
-  gender          Gender?
-  extraAttributes Json?         @map("extra_attributes")
+  orders               OrderItem[]
+  prices               ProductPrice[]
+  translations         ProductTranslation[]
+  promotions           ProductPromotion[]
+  category             Category?            @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  store                Store?               @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  relatedFrom          RelatedProduct[]     @relation("RelatedFrom")
+  relatedTo            RelatedProduct[]     @relation("RelatedTo")
+  reviews              Review[]
+  seo                  ProductSeo[]
+  bundleItemsAsBundle  BundleItem[]         @relation("BundleToItems") // комплект → його товари
+  bundleItemsAsProduct BundleItem[]         @relation("ProductInBundle") // товар → у яких комплектах він є
 
-  orders                OrderItem[]
-  prices                ProductPrice[]
-  translations          ProductTranslation[]
-  promotions            ProductPromotion[]
-  category              Category?              @relation(fields: [categoryId], references: [id], onDelete: Cascade)
-  store                 Store?                 @relation(fields: [storeId], references: [id], onDelete: Cascade)
-  relatedFrom           RelatedProduct[]       @relation("RelatedFrom")
-  relatedTo             RelatedProduct[]       @relation("RelatedTo")
-  reviews               Review[]
-  seo                   ProductSeo[]
-  bundleItemsAsBundle   BundleItem[]           @relation("BundleToItems") // комплект → його товари
-  bundleItemsAsProduct  BundleItem[]           @relation("ProductInBundle") // товар → у яких комплектах він є
-  color                 Color?                 @relation(fields: [colorId], references: [id])
-  colorId               String?                @map("color_id")
   productVariants       ProductVariant[]
   productPromotionItems ProductPromotionItem[]
-  group                 ProductGroup?          @relation(fields: [groupId], references: [id])
-  groupId               String?                @map("group_id")
-  user                  User?                  @relation(fields: [userId], references: [id])
+  user                  User?                  @relation(fields: [userId], references: [id], onDelete: SetNull)
   userId                String?                @map("user_id")
   isBundle              Boolean                @default(false) @map("is_bundle")
+  attributes            ProductAttribute[]
+  productGroup          ProductGroup?          @relation("ProductGroupProducts", fields: [productGroupId], references: [id], onDelete: SetNull)
+  productGroupId        String?                @map("product_group_id")
 
   @@map("products")
+}
+
+model Attribute {
+  id      String  @id @default(cuid())
+  storeId String? @map("store_id")
+
+  type AttributeType
+
+  isFilterable Boolean @default(false) @map("is_filterable")
+  isRequired   Boolean @default(false) @map("is_required")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt() @map("updated_at")
+
+  store Store? @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  values             AttributeValue[]
+  productAttributes  ProductAttribute[]
+  categoryAttributes CategoryAttribute[]
+  translations       AttributeTranslation[]
+
+  @@map("attributes")
+}
+
+model AttributeValue {
+  id          String @id @default(cuid())
+  attributeId String @map("attribute_id")
+
+  value String
+  label String?
+
+  order Int?
+
+  attribute Attribute @relation(fields: [attributeId], references: [id], onDelete: Cascade)
+
+  productAttributes        ProductAttribute[]
+  translations             AttributeValueTranslation[]
+  productVariantAttributes ProductVariantAttribute[]
+
+  @@map("attribute_values")
+}
+
+model AttributeTranslation {
+  id          String       @id @default(cuid())
+  attributeId String       @map("attribute_id")
+  storeId     String       @map("store_id")
+  language    EnumLanguage
+
+  name String
+  slug String
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt() @map("updated_at")
+
+  attribute Attribute @relation(fields: [attributeId], references: [id], onDelete: Cascade)
+
+  @@unique([attributeId, language])
+  @@unique([storeId, slug])
+  @@map("attribute_translations")
+}
+
+model AttributeValueTranslation {
+  id               String       @id @default(cuid())
+  attributeValueId String       @map("attribute_value_id")
+  language         EnumLanguage
+
+  label String
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt() @map("updated_at")
+
+  attributeValue AttributeValue @relation(fields: [attributeValueId], references: [id], onDelete: Cascade)
+
+  @@unique([attributeValueId, language])
+  @@map("attribute_value_translations")
+}
+
+model ProductAttribute {
+  id String @id @default(cuid())
+
+  productId   String @map("product_id")
+  attributeId String @map("attribute_id")
+
+  valueText    String?  @map("value_text")
+  valueNumber  Float?   @map("value_number")
+  valueBoolean Boolean? @map("value_boolean")
+
+  attributeValueId String? @map("attribute_value_id")
+
+  product   Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  attribute Attribute @relation(fields: [attributeId], references: [id], onDelete: Cascade)
+
+  attributeValue           AttributeValue?           @relation(fields: [attributeValueId], references: [id], onDelete: Cascade)
+  productVariantAttributes ProductVariantAttribute[]
+
+  @@map("product_attributes")
+}
+
+model CategoryAttribute {
+  id String @id @default(cuid())
+
+  categoryId  String @map("category_id")
+  attributeId String @map("attribute_id")
+
+  isRequired Boolean @default(false)
+
+  category  Category  @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  attribute Attribute @relation(fields: [attributeId], references: [id], onDelete: Cascade)
+
+  @@unique([categoryId, attributeId])
+  @@map("category_attributes")
 }
 
 model ProductGroup {
   id        String    @id @default(cuid())
   storeId   String?   @map("store_id")
-  products  Product[]
+  products  Product[] @relation("ProductGroupProducts")
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt()
 
@@ -233,35 +337,36 @@ model Currency {
   @@map("currencies")
 }
 
-model ProductSize {
-  id              String           @id @default(cuid())
-  name            String
-  order           Int?
-  createdAt       DateTime         @default(now()) @map("created_at")
-  updatedAt       DateTime         @updatedAt() @map("updated_at")
-  productVariants ProductVariant[]
+model ProductVariant {
+  id        String @id @default(cuid())
+  productId String
 
-  @@map("product_sizes")
+  sku   String? @unique
+  stock Int     @default(0)
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  createdAt      DateTime                  @default(now()) @map("created_at")
+  updatedAt      DateTime                  @updatedAt() @map("updated_at")
+  promotionItems ProductPromotionItem[]
+  attributes     ProductVariantAttribute[]
+
+  @@map("product_variants")
 }
 
-model ProductVariant {
-  id        String  @id @default(cuid())
-  productId String
-  sizeId    String? @map("size_id")
-  colorId   String? @map("color_id")
-  sku       String? @unique
-  stock     Int     @default(0)
+model ProductVariantAttribute {
+  id String @id @default(cuid())
 
-  color   Color?       @relation(fields: [colorId], references: [id], onDelete: Cascade)
-  size    ProductSize? @relation(fields: [sizeId], references: [id], onDelete: Cascade)
-  product Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
+  productVariantId String @map("product_variant_id")
+  attributeValueId String @map("attribute_value_id")
 
-  createdAt             DateTime               @default(now()) @map("created_at")
-  updatedAt             DateTime               @updatedAt() @map("updated_at")
-  productPromotionItems ProductPromotionItem[]
+  variant            ProductVariant    @relation(fields: [productVariantId], references: [id], onDelete: Cascade)
+  attributeValue     AttributeValue    @relation(fields: [attributeValueId], references: [id], onDelete: Cascade)
+  productAttribute   ProductAttribute? @relation(fields: [productAttributeId], references: [id])
+  productAttributeId String?
 
-  @@unique([productId, sizeId, colorId])
-  @@map("product_variants")
+  @@unique([productVariantId, attributeValueId])
+  @@map("product_variant_attributes")
 }
 
 model ProductPromotion {
@@ -472,6 +577,7 @@ model Category {
   products     Product[]
   seo          CategorySeo[]
   promotions   ProductPromotion[]    @relation("CategoryPromotions")
+  attributes   CategoryAttribute[]
 
   @@map("categories")
 }
@@ -519,15 +625,13 @@ model CategorySeo {
 }
 
 model Color {
-  id              String           @id @default(cuid())
-  name            String           @unique
-  value           String           @unique
-  storeId         String?          @map("store_id")
-  createdAt       DateTime         @default(now()) @map("created_at")
-  updatedAt       DateTime         @updatedAt() @map("updated_at")
-  store           Store?           @relation(fields: [storeId], references: [id], onDelete: Cascade)
-  products        Product[]
-  productVariants ProductVariant[]
+  id        String   @id @default(cuid())
+  name      String   @unique
+  value     String   @unique
+  storeId   String?  @map("store_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt() @map("updated_at")
+  store     Store?   @relation(fields: [storeId], references: [id], onDelete: Cascade)
 
   @@map("colors")
 }
@@ -588,6 +692,13 @@ enum TokenType {
   PASSWORD_RESET
   CHANGE_EMAIL
   CHANGE_PASSWORD
+}
+
+enum AttributeType {
+  TEXT
+  NUMBER
+  BOOLEAN
+  SELECT
 }
 
 enum EnumOrderStatus {

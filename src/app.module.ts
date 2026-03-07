@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common'
 import { ConfigModule } from '@nestjs/config'
 
+import { AttributeModule } from './attribute/attribute.module'
 import { AuthModule } from './auth/auth.module'
 import { RecoveryModule } from './auth/recovery/recovery.module'
 import { VerificationModule } from './auth/verification/verification.module'
@@ -17,6 +18,7 @@ import { MailModule } from './libs/mail/mail.module'
 import { RedisModule } from './libs/redis/redis.module'
 import { MediaModule } from './media/media.module'
 import { OrderModule } from './order/order.module'
+import { ProductGroupModule } from './product/product-group/product-group.module'
 import { ProductPromotionModule } from './product/product-promotion/product-promotion.module'
 import { ProductSizeModule } from './product/product-size/product-size.module'
 import { ProductModule } from './product/product.module'
@@ -27,7 +29,6 @@ import { StoreSeoModule } from './seo/store-seo/store-seo.module'
 import { StatisticsModule } from './statistics/statistics.module'
 import { StoreModule } from './store/store.module'
 import { UserModule } from './user/user.module'
-import { ProductGroupModule } from './product/product-group/product-group.module';
 
 @Module({
 	imports: [
@@ -58,7 +59,8 @@ import { ProductGroupModule } from './product/product-group/product-group.module
 		CronModule,
 		ProductSizeModule,
 		ProductPromotionModule,
-		ProductGroupModule
+		ProductGroupModule,
+		AttributeModule
 	]
 })
 export class AppModule {}

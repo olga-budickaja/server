@@ -9,57 +9,46 @@ import {
 	IsString,
 	ValidateNested
 } from 'class-validator'
-import {
-	EnumLanguage,
-	Gender,
-	Material,
-	PriceType,
-	Season,
-	SleeveLength,
-	Style,
-	WarmLevel
-} from 'src/generated/prisma/enums'
+import { EnumLanguage, PriceType } from 'src/generated/prisma/enums'
 
-class ProductTranslationDto {
+export class ProductTranslationDto {
 	@IsEnum(EnumLanguage)
-	language!: EnumLanguage
+	language: EnumLanguage
 
 	@IsString()
-	title!: string
+	title: string
 
 	@IsOptional()
 	@IsString()
 	description?: string
 }
 
-class ProductPriceDto {
+export class ProductPriceDto {
 	@IsString()
-	currencyId!: string
+	currencyId: string
 
 	@IsEnum(PriceType)
-	type!: PriceType
+	type: PriceType
 
 	@IsNumber()
-	amount!: number
+	amount: number
 }
 
-class ProductVariantDto {
-	@IsOptional()
-	@IsString()
-	sizeId?: string
-
-	@IsOptional()
-	@IsString()
-	colorId?: string
-
+export class ProductVariantDto {
 	@IsOptional()
 	@IsNumber()
 	stock?: number
+
+	@IsOptional()
+	@IsArray()
+	@ValidateNested({ each: true })
+	@Type(() => ProductAttributeDto)
+	attributes?: ProductAttributeDto[]
 }
 
-class ProductPromotionItemDto {
+export class ProductPromotionItemDto {
 	@IsString()
-	promotionId!: string
+	promotionId: string
 
 	@IsOptional()
 	@IsString()
@@ -78,6 +67,27 @@ class ProductPromotionItemDto {
 	validTo?: Date
 }
 
+export class ProductAttributeDto {
+	@IsString()
+	attributeId: string
+
+	@IsOptional()
+	@IsString()
+	attributeValueId?: string
+
+	@IsOptional()
+	@IsString()
+	valueText?: string
+
+	@IsOptional()
+	@IsNumber()
+	valueNumber?: number
+
+	@IsOptional()
+	@IsBoolean()
+	valueBoolean?: boolean
+}
+
 export class CreateProductDto {
 	@IsOptional()
 	@IsString()
@@ -86,6 +96,10 @@ export class CreateProductDto {
 	@IsOptional()
 	@IsString()
 	userId?: string
+
+	@IsOptional()
+	@IsString()
+	groupId?: string
 
 	@IsOptional()
 	@IsNumber()
@@ -129,31 +143,10 @@ export class CreateProductDto {
 	promotionItems?: ProductPromotionItemDto[]
 
 	@IsOptional()
-	@IsEnum(Style)
-	style?: Style
-
-	@IsOptional()
-	@IsEnum(Season)
-	season?: Season
-
-	@IsOptional()
-	@IsEnum(SleeveLength)
-	sleeveLength?: SleeveLength
-
-	@IsOptional()
-	@IsEnum(Material)
-	material?: Material
-
-	@IsOptional()
-	@IsEnum(WarmLevel)
-	warmLevel?: WarmLevel
-
-	@IsOptional()
-	@IsEnum(Gender)
-	gender?: Gender
-
-	@IsOptional()
-	extraAttributes?: Record<string, any>
+	@IsArray()
+	@ValidateNested({ each: true })
+	@Type(() => ProductAttributeDto)
+	attributes?: ProductAttributeDto[]
 }
 
 export class UpdateProductDto extends CreateProductDto {}

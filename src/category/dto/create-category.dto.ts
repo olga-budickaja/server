@@ -1,5 +1,7 @@
 import { Type } from 'class-transformer'
 import {
+	IsArray,
+	IsBoolean,
 	IsEnum,
 	IsInt,
 	IsOptional,
@@ -49,4 +51,15 @@ export class CreateCategoryDto {
 	@ValidateNested({ each: true })
 	@Type(() => CategoryTranslationDto)
 	translations?: CategoryTranslationDto[]
+
+	@IsOptional()
+	@IsArray()
+	@IsString({ each: true })
+	attributeIds?: string[]
+}
+
+export class UpdateCategoryDto extends CreateCategoryDto {
+	@IsOptional()
+	@IsBoolean()
+	isRequired?: boolean
 }

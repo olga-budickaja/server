@@ -4,13 +4,22 @@ import {
 	NotFoundException
 } from '@nestjs/common'
 import { PrismaService } from 'prisma.service'
+import { Prisma } from 'src/generated/prisma/client'
 import { MessagesService } from 'src/languages/messages/messages.service'
 import { mapLanguage } from 'src/languages/utils/map-language.util'
 import { MediaService } from 'src/media/media.service'
 import { BreadcrumbItem } from 'src/types/breadcrumb.type'
 import { generateUniqueSlug } from 'src/utils/generate-unique-slug'
 
-import { CreateProductDto, UpdateProductDto } from './dto/create-product.dto'
+import {
+	CreateProductDto,
+	ProductAttributeDto,
+	ProductPriceDto,
+	ProductPromotionItemDto,
+	ProductTranslationDto,
+	ProductVariantDto,
+	UpdateProductDto
+} from './dto/create-product.dto'
 import { ReorderProductDto } from './dto/reorder-product.dto'
 import {
 	ProductWithPromotions,
@@ -49,7 +58,12 @@ export class ProductService {
 				seo: true,
 				category: true,
 				bundleItemsAsBundle: true,
-				bundleItemsAsProduct: true
+				bundleItemsAsProduct: true,
+				attributes: {
+					include: {
+						attributeValue: true
+					}
+				}
 			},
 			skip,
 			take: limit,
@@ -99,7 +113,12 @@ export class ProductService {
 						seo: { some: { language: mapLanguage(lang) } }
 					}
 				},
-				productVariants: true
+				productVariants: true,
+				attributes: {
+					include: {
+						attributeValue: true
+					}
+				}
 			},
 			skip,
 			take: limit,
@@ -174,7 +193,6 @@ export class ProductService {
 			include: {
 				store: true,
 				category: true,
-				color: true,
 
 				prices: {
 					where: { currencyId }
@@ -184,10 +202,15 @@ export class ProductService {
 				seo: true,
 				bundleItemsAsBundle: true,
 				bundleItemsAsProduct: true,
+				attributes: {
+					include: {
+						attributeValue: true
+					}
+				},
 
 				productVariants: {
 					include: {
-						productPromotionItems: {
+						promotionItems: {
 							include: { promotion: true }
 						}
 					}
@@ -277,7 +300,6 @@ export class ProductService {
 			include: {
 				store: true,
 				category: true,
-				color: true,
 				bundleItemsAsBundle: true,
 				bundleItemsAsProduct: true,
 
@@ -287,10 +309,27 @@ export class ProductService {
 
 				translations: { where: { language: mapLanguage(lang) } },
 				seo: { where: { language: mapLanguage(lang) } },
-
+				attributes: {
+					include: {
+						attribute: {
+							include: {
+								translations: {
+									where: { language: mapLanguage(lang) } //
+								}
+							}
+						},
+						attributeValue: {
+							include: {
+								translations: {
+									where: { language: mapLanguage(lang) }
+								}
+							}
+						}
+					}
+				},
 				productVariants: {
 					include: {
-						productPromotionItems: {
+						promotionItems: {
 							include: { promotion: true }
 						}
 					}
@@ -372,18 +411,7 @@ export class ProductService {
 		dto: CreateProductDto,
 		lang: string
 	) {
-		const store = await this.prisma.store.findUnique({
-			where: {
-				id: storeId,
-				staffs: { some: { userId } }
-			}
-		})
-
-		if (!store) {
-			throw new NotFoundException(
-				this.messageService.notFound('store', lang)
-			)
-		}
+		await this.validateStore(storeId, lang)
 
 		if (!dto.translations || dto.translations.length === 0) {
 			const message = this.messageService.required('slug', lang)
@@ -391,78 +419,29 @@ export class ProductService {
 		}
 
 		const {
+			groupId,
 			translations,
 			prices,
 			variants,
 			relatedProductIds,
 			promotionItems,
+			attributes,
 			...productData
 		} = dto
-
-		const slugs = await generateUniqueSlug(
-			dto.translations.map(t => t.title),
-			this.prisma
-		)
-
 		const product = await this.prisma.product.create({
-			data: {
-				storeId,
-				...productData,
-
-				translations: {
-					create: translations?.map((t, i) => ({
-						language: t.language,
-						title: t.title,
-						slug: slugs[i],
-						description: t.description,
-						storeId: storeId
-					}))
-				},
-
-				prices: {
-					create: prices?.map(p => ({
-						storeId,
-						currencyId: p.currencyId,
-						type: p.type,
-						amount: p.amount
-					}))
-				},
-
-				productVariants: {
-					create: variants?.map(v => ({
-						sizeId: v.sizeId,
-						colorId: v.colorId,
-						stock: v.stock
-					}))
-				},
-
-				productPromotionItems: {
-					create: promotionItems?.map(p => ({
-						promotionId: p.promotionId,
-						productVariantId: p.variantId,
-						minQuantity: p.minQuantity,
-						validFrom: p.validFrom,
-						validTo: p.validTo
-					}))
-				}
-			},
-			include: {
-				translations: true,
-				prices: true,
-				productVariants: true,
-				productPromotionItems: true
-			}
+			data: { storeId, ...productData },
+			include: { translations: true, prices: true, productVariants: true }
 		})
 
-		if (relatedProductIds?.length) {
-			await this.prisma.relatedProduct.createMany({
-				data: relatedProductIds.map(relatedId => ({
-					productId: product.id,
-					relatedId,
-					type: 'SIMILAR'
-				}))
-			})
-		}
+		await this.upsertTranslations(product.id, storeId, translations)
+		if (prices) await this.upsertPrices(product.id, storeId, prices)
+		if (attributes) await this.upsertAttributes(product.id, attributes)
+		if (variants) await this.handleVariants(product.id, variants)
+		if (promotionItems)
+			await this.handlePromotionItems(product.id, promotionItems)
+		if (groupId) await this.handleProductGroup(storeId, product.id, groupId)
+		if (relatedProductIds)
+			await this.handleRelatedProducts(product.id, relatedProductIds)
 
 		return product
 	}
@@ -475,26 +454,22 @@ export class ProductService {
 		lang: string
 	) {
 		await this.validateStore(storeId, lang)
+		await this.validateProduct(storeId, productId, userId, lang)
 
 		const {
+			groupId,
 			translations,
 			prices,
 			variants,
 			relatedProductIds,
 			promotionItems,
+			attributes,
 			...productData
 		} = dto
 
-		await this.validateProduct(storeId, productId, userId, lang)
-
 		await this.prisma.product.update({
-			where: {
-				id: productId,
-				storeId
-			},
-			data: {
-				...productData
-			},
+			where: { id: productId },
+			data: { ...productData },
 			include: {
 				translations: true,
 				prices: true,
@@ -505,106 +480,16 @@ export class ProductService {
 			}
 		})
 
-		if (translations?.length) {
-			for (let i = 0; i < translations.length; i++) {
-				const t = translations[i]
-
-				const slugs = await generateUniqueSlug(
-					translations.map(t => t.title),
-					this.prisma
-				)
-
-				await this.prisma.productTranslation.upsert({
-					where: {
-						productId_language: {
-							productId,
-							language: t.language
-						}
-					},
-					update: {
-						title: t.title,
-						description: t.description
-					},
-					create: {
-						productId,
-						storeId,
-						language: t.language,
-						title: t.title,
-						description: t.description,
-						slug: slugs[i]
-					}
-				})
-			}
-		}
-
-		if (prices?.length) {
-			for (const p of prices) {
-				await this.prisma.productPrice.upsert({
-					where: {
-						productId_storeId_currencyId_type: {
-							storeId,
-							productId,
-							currencyId: p.currencyId,
-							type: p.type
-						}
-					},
-					update: { amount: p.amount },
-					create: {
-						productId,
-						storeId,
-						currencyId: p.currencyId,
-						type: p.type,
-						amount: p.amount
-					}
-				})
-			}
-		}
-
-		if (variants) {
-			await this.prisma.productVariant.deleteMany({
-				where: { productId }
-			})
-			await this.prisma.productVariant.createMany({
-				data: variants.map(v => ({
-					productId,
-					sizeId: v.sizeId,
-					colorId: v.colorId,
-					stock: v.stock
-				}))
-			})
-		}
-
-		if (promotionItems) {
-			await this.prisma.productPromotionItem.deleteMany({
-				where: { productId }
-			})
-			await this.prisma.productPromotionItem.createMany({
-				data: promotionItems.map(p => ({
-					productId,
-					productVariantId: p.variantId,
-					promotionId: p.promotionId,
-					minQuantity: p.minQuantity,
-					validFrom: p.validFrom,
-					validTo: p.validTo
-				}))
-			})
-		}
-
-		if (relatedProductIds) {
-			await this.prisma.relatedProduct.deleteMany({
-				where: { productId }
-			})
-
-			if (relatedProductIds.length) {
-				await this.prisma.relatedProduct.createMany({
-					data: relatedProductIds.map(relatedId => ({
-						productId,
-						relatedId,
-						type: 'SIMILAR'
-					}))
-				})
-			}
-		}
+		if (translations)
+			await this.upsertTranslations(productId, storeId, translations)
+		if (prices) await this.upsertPrices(productId, storeId, prices)
+		if (attributes) await this.upsertAttributes(productId, attributes)
+		if (variants) await this.handleVariants(productId, variants)
+		if (promotionItems)
+			await this.handlePromotionItems(productId, promotionItems)
+		if (groupId) await this.handleProductGroup(storeId, productId, groupId)
+		if (relatedProductIds)
+			await this.handleRelatedProducts(productId, relatedProductIds)
 
 		return this.prisma.product.findUnique({
 			where: { id: productId },
@@ -671,7 +556,7 @@ export class ProductService {
 		})
 	}
 
-	private async validateStore(storeId: string, lang: string) {
+	async validateStore(storeId: string, lang: string) {
 		const store = await this.prisma.store.findUnique({
 			where: { id: storeId }
 		})
@@ -685,7 +570,7 @@ export class ProductService {
 		return store
 	}
 
-	private async validateProduct(
+	async validateProduct(
 		storeId: string,
 		productId: string,
 		userId: string,
@@ -733,5 +618,191 @@ export class ProductService {
 		}))
 
 		return productsWithPreview
+	}
+
+	private async upsertTranslations(
+		productId: string,
+		storeId: string,
+		translations: ProductTranslationDto[]
+	) {
+		if (!translations?.length) return
+		const slugs = await generateUniqueSlug(
+			translations.map(t => t.title),
+			this.prisma
+		)
+		for (let i = 0; i < translations.length; i++) {
+			const t = translations[i]
+			await this.prisma.productTranslation.upsert({
+				where: {
+					productId_language: { productId, language: t.language }
+				},
+				update: { title: t.title, description: t.description },
+				create: {
+					productId,
+					storeId,
+					language: t.language,
+					title: t.title,
+					description: t.description,
+					slug: slugs[i]
+				}
+			})
+		}
+	}
+
+	private async upsertPrices(
+		productId: string,
+		storeId: string,
+		prices: ProductPriceDto[]
+	) {
+		if (!prices?.length) return
+		for (const p of prices) {
+			await this.prisma.productPrice.upsert({
+				where: {
+					productId_storeId_currencyId_type: {
+						productId,
+						storeId,
+						currencyId: p.currencyId,
+						type: p.type
+					}
+				},
+				update: { amount: p.amount },
+				create: {
+					productId,
+					storeId,
+					currencyId: p.currencyId,
+					type: p.type,
+					amount: p.amount
+				}
+			})
+		}
+	}
+
+	private async upsertAttributes(
+		productId: string,
+		attributes: ProductAttributeDto[]
+	) {
+		if (!attributes?.length) return
+		await this.prisma.productAttribute.deleteMany({ where: { productId } })
+		await this.prisma.productAttribute.createMany({
+			data: attributes.map(attr => ({
+				productId,
+				attributeId: attr.attributeId,
+				attributeValueId: attr.attributeValueId ?? null,
+				valueText: attr.valueText ?? null,
+				valueNumber: attr.valueNumber ?? null,
+				valueBoolean: attr.valueBoolean ?? null
+			}))
+		})
+	}
+
+	private async handleProductGroup(
+		storeId: string,
+		productId: string,
+		groupId?: string
+	) {
+		if (!groupId) return
+		const group = await this.prisma.productGroup.findUnique({
+			where: { id: groupId },
+			include: { products: true }
+		})
+		if (group) {
+			if (!group.products.some(p => p.id === productId)) {
+				await this.prisma.productGroup.update({
+					where: { id: groupId },
+					data: { products: { connect: [{ id: productId }] } }
+				})
+			}
+		} else {
+			await this.prisma.productGroup.create({
+				data: { storeId, products: { connect: [{ id: productId }] } }
+			})
+		}
+	}
+
+	private async handleRelatedProducts(
+		productId: string,
+		relatedProductIds: string[]
+	) {
+		if (!relatedProductIds?.length) return
+		await this.prisma.relatedProduct.deleteMany({ where: { productId } })
+		await this.prisma.relatedProduct.createMany({
+			data: relatedProductIds.map(relatedId => ({
+				productId,
+				relatedId,
+				type: 'SIMILAR'
+			})),
+			skipDuplicates: true
+		})
+	}
+
+	private async handleVariants(
+		productId: string,
+		variants: ProductVariantDto[]
+	) {
+		if (!variants?.length) return
+
+		await this.prisma.productVariantAttribute.deleteMany({
+			where: { productVariantId: productId }
+		})
+		await this.prisma.productVariant.deleteMany({ where: { productId } })
+
+		await this.prisma.productVariant.createMany({
+			data: variants.map(v => ({ productId, stock: v.stock }))
+		})
+		const variantRecords = await this.prisma.productVariant.findMany({
+			where: { productId }
+		})
+
+		const variantAttrs: Prisma.ProductVariantAttributeCreateManyInput[] = []
+		for (let i = 0; i < variantRecords.length; i++) {
+			const variant = variantRecords[i]
+			const v = variants[i]
+			if (!v.attributes?.length) continue
+			const existingAttributeIds = await this.prisma.attribute
+				.findMany({
+					where: { id: { in: v.attributes.map(a => a.attributeId) } },
+					select: { id: true }
+				})
+				.then(res => res.map(a => a.id))
+
+			v.attributes.forEach(attr => {
+				if (
+					existingAttributeIds.includes(attr.attributeId) &&
+					attr.attributeValueId
+				) {
+					variantAttrs.push({
+						productVariantId: variant.id,
+						productAttributeId: attr.attributeId,
+						attributeValueId: attr.attributeValueId
+					})
+				}
+			})
+		}
+
+		if (variantAttrs.length) {
+			await this.prisma.productVariantAttribute.createMany({
+				data: variantAttrs
+			})
+		}
+	}
+
+	private async handlePromotionItems(
+		productId: string,
+		promotionItems: ProductPromotionItemDto[]
+	) {
+		if (!promotionItems?.length) return
+		await this.prisma.productPromotionItem.deleteMany({
+			where: { productId }
+		})
+		await this.prisma.productPromotionItem.createMany({
+			data: promotionItems.map(p => ({
+				productId,
+				productVariantId: p.variantId,
+				promotionId: p.promotionId,
+				minQuantity: p.minQuantity,
+				validFrom: p.validFrom,
+				validTo: p.validTo
+			}))
+		})
 	}
 }

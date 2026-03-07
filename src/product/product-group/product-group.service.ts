@@ -18,7 +18,16 @@ export class ProductGroupService {
 		const data = await this.prisma.productGroup.findMany({
 			where: { storeId },
 			include: {
-				products: true
+				products: {
+					include: {
+						productVariants: true,
+						attributes: true,
+						translations: {
+							where: { language: mapLanguage(lang) },
+							select: { title: true }
+						}
+					}
+				}
 			},
 			skip,
 			take: limit,
@@ -68,7 +77,7 @@ export class ProductGroupService {
 	}
 
 	async getByProductId(productId: string, lang: string = 'en') {
-		const group = await this.prisma.productGroup.findMany({
+		const groups = await this.prisma.productGroup.findMany({
 			where: {
 				products: { some: { id: productId } }
 			},
@@ -85,19 +94,24 @@ export class ProductGroupService {
 			}
 		})
 
-		if (!group) {
+		if (!groups) {
 			throw new NotFoundException(
 				this.messageService.notFound('product', lang)
 			)
 		}
 
-		return group
+		return groups
 	}
 
 	async create(storeId: string, dto: ProductGroupDto, lang: string = 'en') {
 		await this.validateStore(storeId, lang)
 		return this.prisma.productGroup.create({
-			data: { ...dto, storeId }
+			data: {
+				storeId,
+				products: {
+					connect: dto.ids.map(productId => ({ id: productId }))
+				}
+			}
 		})
 	}
 

@@ -16,9 +16,8 @@ import { Roles } from 'src/auth/decorators/role.decorstor'
 import { Lang } from 'src/languages/decorators/lang.decorator'
 
 import { CategoryService } from './category.service'
-import { CreateCategoryDto } from './dto/create-category.dto'
+import { CreateCategoryDto, UpdateCategoryDto } from './dto/create-category.dto'
 import { ReorderCategoryDto } from './dto/reorder-category.dto'
-import { UpdateCategoryDto } from './dto/update-category.dto'
 
 @Controller('categories')
 export class CategoryController {
@@ -27,8 +26,14 @@ export class CategoryController {
 	@Auth()
 	@Roles('ADMIN', 'CONTENT_MANAGER')
 	@Get(':storeId')
-	async getAllCategoriesForAdmin(@Param('storeId') storeId: string) {
-		return await this.categoryService.getAllCategoriesForAdmin(storeId)
+	async getAllCategoriesForAdmin(
+		@Param('storeId') storeId: string,
+		@Lang() lang: string
+	) {
+		return await this.categoryService.getAllCategoriesForAdmin(
+			storeId,
+			lang
+		)
 	}
 
 	@Get('all/:storeId')
