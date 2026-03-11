@@ -25,29 +25,8 @@ import { ProductService } from './product.service'
 export class ProductController {
 	constructor(private readonly productService: ProductService) {}
 
-	@Auth()
-	@Roles('ADMIN', 'CONTENT_MANAGER')
-	@Get(':storeId')
-	async getAllProductsForAdmin(
-		@Param('storeId') storeId: string,
-		@CurrentUser('id') userId: string,
-		@Lang() lang: string,
-		@Query('page') page: string,
-		@Query('limit') limit: string
-	) {
-		const pageNumber = parseInt(page) || 1
-		const limitNumber = parseInt(limit) || 10
-		return await this.productService.getAllProductsForАdmin(
-			storeId,
-			userId,
-			lang,
-			pageNumber,
-			limitNumber
-		)
-	}
-
 	@Get('all/:storeId')
-	async getAllProductsForFrontend(
+	async getAllProducts(
 		@Param('storeId') storeId: string,
 		@Lang() lang: string,
 		@Query('page') page: string,
@@ -55,7 +34,7 @@ export class ProductController {
 	) {
 		const pageNumber = parseInt(page) || 1
 		const limitNumber = parseInt(limit) || 10
-		return await this.productService.getAllProductsForUser(
+		return await this.productService.getAllProducts(
 			storeId,
 			lang,
 			pageNumber,
@@ -77,13 +56,20 @@ export class ProductController {
 	}
 
 	@Auth()
-	@Get('by-id/:storeId/:productId')
+	@Roles('ADMIN', 'CONTENT_MANAGER')
+	@Get('by-id-for-admin/:storeId/:productId')
 	async getById(
 		@Param('storeId') storeId: string,
 		@Param('productId') productId: string,
+		@CurrentUser('id') userId: string,
 		@Lang() lang: string
 	) {
-		return this.productService.getByIdForAdmin(productId, storeId, lang)
+		return this.productService.getByIdForAdmin(
+			productId,
+			storeId,
+			userId,
+			lang
+		)
 	}
 
 	@Auth()
@@ -91,9 +77,14 @@ export class ProductController {
 	async getByIdForFrontend(
 		@Param('storeId') storeId: string,
 		@Param('productId') productId: string,
+		@Param('variantId') variantId: string,
 		@Lang() lang: string
 	) {
-		return this.productService.getByIdForUser(productId, storeId, lang)
+		return this.productService.getProductPageForUser(
+			storeId,
+			productId,
+			lang
+		)
 	}
 
 	@UsePipes(new ValidationPipe({ transform: true }))
@@ -136,9 +127,10 @@ export class ProductController {
 	async reorder(
 		@Body() dto: ReorderProductDto,
 		@Param('storeId') storeId: string,
+		@CurrentUser('id') userId: string,
 		@Lang() lang: string
 	) {
-		return this.productService.reorder(storeId, dto, lang)
+		return this.productService.reorder(storeId, userId, dto, lang)
 	}
 
 	@HttpCode(204)

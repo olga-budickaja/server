@@ -2,7 +2,6 @@ import { Type } from 'class-transformer'
 import {
 	IsArray,
 	IsBoolean,
-	IsDate,
 	IsEnum,
 	IsNumber,
 	IsOptional,
@@ -44,27 +43,12 @@ export class ProductVariantDto {
 	@ValidateNested({ each: true })
 	@Type(() => ProductAttributeDto)
 	attributes?: ProductAttributeDto[]
-}
-
-export class ProductPromotionItemDto {
-	@IsString()
-	promotionId: string
 
 	@IsOptional()
-	@IsString()
-	variantId?: string
-
-	@IsOptional()
-	@IsNumber()
-	minQuantity?: number
-
-	@IsOptional()
-	@IsDate()
-	validFrom?: Date
-
-	@IsOptional()
-	@IsDate()
-	validTo?: Date
+	@IsArray()
+	@ValidateNested({ each: true })
+	@Type(() => ProductPriceDto)
+	prices?: ProductPriceDto[]
 }
 
 export class ProductAttributeDto {
@@ -106,6 +90,10 @@ export class CreateProductDto {
 	order?: number
 
 	@IsOptional()
+	@IsNumber()
+	basePrice?: number
+
+	@IsOptional()
 	@IsBoolean()
 	isActive?: boolean
 
@@ -122,12 +110,6 @@ export class CreateProductDto {
 	@IsOptional()
 	@IsArray()
 	@ValidateNested({ each: true })
-	@Type(() => ProductPriceDto)
-	prices?: ProductPriceDto[]
-
-	@IsOptional()
-	@IsArray()
-	@ValidateNested({ each: true })
 	@Type(() => ProductVariantDto)
 	variants?: ProductVariantDto[]
 
@@ -139,14 +121,18 @@ export class CreateProductDto {
 	@IsOptional()
 	@IsArray()
 	@ValidateNested({ each: true })
-	@Type(() => ProductPromotionItemDto)
-	promotionItems?: ProductPromotionItemDto[]
-
-	@IsOptional()
-	@IsArray()
-	@ValidateNested({ each: true })
 	@Type(() => ProductAttributeDto)
 	attributes?: ProductAttributeDto[]
 }
 
-export class UpdateProductDto extends CreateProductDto {}
+export class UpdateProductVariantDto extends ProductVariantDto {
+	@IsString()
+	variantId: string
+}
+export class UpdateProductDto extends CreateProductDto {
+	@IsOptional()
+	@IsArray()
+	@ValidateNested({ each: true })
+	@Type(() => UpdateProductVariantDto)
+	declare variants?: UpdateProductVariantDto[]
+}

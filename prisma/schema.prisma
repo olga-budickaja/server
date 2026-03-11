@@ -175,11 +175,9 @@ model Product {
   isFeatured Boolean  @default(false)
   createdAt  DateTime @default(now()) @map("created_at")
   updatedAt  DateTime @updatedAt() @map("updated_at")
-
+  basePrice  Decimal? @db.Decimal(10,2) @map("base_price")
   orders               OrderItem[]
-  prices               ProductPrice[]
   translations         ProductTranslation[]
-  promotions           ProductPromotion[]
   category             Category?            @relation(fields: [categoryId], references: [id], onDelete: Cascade)
   store                Store?               @relation(fields: [storeId], references: [id], onDelete: Cascade)
   relatedFrom          RelatedProduct[]     @relation("RelatedFrom")
@@ -189,14 +187,13 @@ model Product {
   bundleItemsAsBundle  BundleItem[]         @relation("BundleToItems") // комплект → його товари
   bundleItemsAsProduct BundleItem[]         @relation("ProductInBundle") // товар → у яких комплектах він є
 
-  productVariants       ProductVariant[]
-  productPromotionItems ProductPromotionItem[]
-  user                  User?                  @relation(fields: [userId], references: [id], onDelete: SetNull)
-  userId                String?                @map("user_id")
-  isBundle              Boolean                @default(false) @map("is_bundle")
-  attributes            ProductAttribute[]
-  productGroup          ProductGroup?          @relation("ProductGroupProducts", fields: [productGroupId], references: [id], onDelete: SetNull)
-  productGroupId        String?                @map("product_group_id")
+  productVariants ProductVariant[]
+  user            User?              @relation(fields: [userId], references: [id], onDelete: SetNull)
+  userId          String?            @map("user_id")
+  isBundle        Boolean            @default(false) @map("is_bundle")
+  attributes      ProductAttribute[]
+  productGroup    ProductGroup?      @relation("ProductGroupProducts", fields: [productGroupId], references: [id], onDelete: SetNull)
+  productGroupId  String?            @map("product_group_id")
 
   @@map("products")
 }
@@ -294,6 +291,7 @@ model ProductAttribute {
   attributeValue           AttributeValue?           @relation(fields: [attributeValueId], references: [id], onDelete: Cascade)
   productVariantAttributes ProductVariantAttribute[]
 
+  @@unique([productId, attributeId])
   @@map("product_attributes")
 }
 
@@ -340,26 +338,21 @@ model Currency {
 model ProductVariant {
   id        String @id @default(cuid())
   productId String
-
   sku   String? @unique
   stock Int     @default(0)
-
   product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
-
-  createdAt      DateTime                  @default(now()) @map("created_at")
-  updatedAt      DateTime                  @updatedAt() @map("updated_at")
-  promotionItems ProductPromotionItem[]
-  attributes     ProductVariantAttribute[]
+  createdAt  DateTime                  @default(now()) @map("created_at")
+  updatedAt  DateTime                  @updatedAt() @map("updated_at")
+  attributes ProductVariantAttribute[]
+  prices     ProductPrice[]
 
   @@map("product_variants")
 }
 
 model ProductVariantAttribute {
   id String @id @default(cuid())
-
   productVariantId String @map("product_variant_id")
   attributeValueId String @map("attribute_value_id")
-
   variant            ProductVariant    @relation(fields: [productVariantId], references: [id], onDelete: Cascade)
   attributeValue     AttributeValue    @relation(fields: [attributeValueId], references: [id], onDelete: Cascade)
   productAttribute   ProductAttribute? @relation(fields: [productAttributeId], references: [id])
@@ -369,45 +362,61 @@ model ProductVariantAttribute {
   @@map("product_variant_attributes")
 }
 
-model ProductPromotion {
-  id          String        @id @default(cuid())
+model Promotion {
+  id          String               @id @default(cuid())
   name        String
-  type        PromotionType
-  value       Float
-  startsAt    DateTime
-  endsAt      DateTime?
-  isActive    Boolean       @default(true)
   description String?
+  type        PromotionType
+  priority    Int                  @default(0)
+  isActive    Boolean              @default(true) @map("is_active")
+  stackable   Boolean              @default(true)
+  startsAt    DateTime             @map("starts_at")
+  endsAt      DateTime?            @map("ends_at")
+  conditions  PromotionCondition[]
+  actions     PromotionAction[]
+  targets     PromotionTarget[]
+  createdAt   DateTime             @default(now()) @map("created_at")
+  updatedAt   DateTime             @updatedAt() @map("updated_at")
 
-  products    Product[] // прямі товари
-  categories  Category[]   @relation("CategoryPromotions") // акції на категорії
-  bundleItems BundleItem[] // акції на комплекти
-
-  createdAt             DateTime               @default(now()) @map("created_at")
-  updatedAt             DateTime               @updatedAt() @map("updated_at")
-  productPromotionItems ProductPromotionItem[]
-
-  @@map("product_promotions")
+  @@map("promotions")
 }
 
-model ProductPromotionItem {
-  id               String    @id @default(cuid())
-  promotionId      String
-  productId        String
-  productVariantId String? // якщо промо на конкретний варіант (size/color)
-  minQuantity      Int? // мінімальна кількість для акції
-  validFrom        DateTime? // дата початку дії
-  validTo          DateTime? // дата кінця дії
+model PromotionCondition {
+  id          String            @id @default(cuid())
+  promotionId String            @map("promotion_id")
+  type        ConditionType
+  operator    ConditionOperator
+  value       Json
+  promotion   Promotion         @relation(fields: [promotionId], references: [id], onDelete: Cascade)
+  createdAt   DateTime          @default(now()) @map("created_at")
+  updatedAt   DateTime          @updatedAt() @map("updated_at")
 
-  promotion ProductPromotion @relation(fields: [promotionId], references: [id], onDelete: Cascade)
-  product   Product          @relation(fields: [productId], references: [id], onDelete: Cascade)
-  variant   ProductVariant?  @relation(fields: [productVariantId], references: [id], onDelete: Cascade)
+  @@map("promotion_conditions")
+}
 
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt() @map("updated_at")
+model PromotionTarget {
+  id          String              @id @default(cuid())
+  promotionId String              @map("promotion_id")
+  type        PromotionTargetType
+  entityId    String              @map("entity_id")
+  promotion   Promotion           @relation(fields: [promotionId], references: [id], onDelete: Cascade)
+  createdAt   DateTime            @default(now()) @map("created_at")
+  updatedAt   DateTime            @updatedAt() @map("updated_at")
 
-  @@unique([promotionId, productId, productVariantId])
-  @@map("product_promotion_items")
+  @@index([type, entityId])
+  @@map("promotion_targets")
+}
+
+model PromotionAction {
+  id          String     @id @default(cuid())
+  promotionId String     @map("promotion_id")
+  type        ActionType
+  value       Float?
+  promotion   Promotion  @relation(fields: [promotionId], references: [id], onDelete: Cascade)
+  createdAt   DateTime   @default(now()) @map("created_at")
+  updatedAt   DateTime   @updatedAt() @map("updated_at")
+
+  @@map("promotion_actions")
 }
 
 model RelatedProduct {
@@ -436,29 +445,28 @@ model BundleItem {
   bundle  Product @relation("BundleToItems", fields: [bundleId], references: [id])
   product Product @relation("ProductInBundle", fields: [productId], references: [id])
 
-  createdAt          DateTime          @default(now()) @map("created_at")
-  updatedAt          DateTime          @updatedAt() @map("updated_at")
-  productPromotion   ProductPromotion? @relation(fields: [productPromotionId], references: [id])
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt() @map("updated_at")
   productPromotionId String?
 
   @@map("bandle_item")
 }
 
 model ProductPrice {
-  id           String    @id @default(cuid())
-  productId    String    @map("product_id")
-  storeId      String    @map("store_id")
-  currencyId   String    @map("currency_id")
-  type         PriceType @default(RETAIL)
-  amount       Decimal   @db.Decimal(10, 2)
-  isAuto       Boolean   @default(false)
-  exchangeRate Decimal?  @db.Decimal(18, 8)
-  createdAt    DateTime  @default(now()) @map("created_at")
-  updatedAt    DateTime  @updatedAt() @map("updated_at")
-  currency     Currency  @relation(fields: [currencyId], references: [id], onDelete: Cascade)
-  product      Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  id           String         @id @default(cuid())
+  variantId    String         @map("variant_id")
+  storeId      String         @map("store_id")
+  currencyId   String         @map("currency_id")
+  type         PriceType      @default(RETAIL)
+  amount       Decimal        @db.Decimal(10, 2)
+  isAuto       Boolean        @default(false) @map("is_auto")
+  exchangeRate Decimal?       @map("exchange_rate") @db.Decimal(18, 8)
+  createdAt    DateTime       @default(now()) @map("created_at")
+  updatedAt    DateTime       @updatedAt() @map("updated_at")
+  currency     Currency       @relation(fields: [currencyId], references: [id], onDelete: Cascade)
+  variant      ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
 
-  @@unique([productId, storeId, currencyId, type])
+  @@unique([variantId, storeId, currencyId, type])
   @@map("product_prices")
 }
 
@@ -510,7 +518,7 @@ model ExchangeRate {
   targetCurrencyId String   @map("target_currency_id")
   rate             Decimal  @db.Decimal(18, 8)
   source           String?
-  createdAt        DateTime @default(now())
+  createdAt        DateTime @default(now()) @map("created_at")
   baseCurrency     Currency @relation("BaseCurrency", fields: [baseCurrencyId], references: [id], onDelete: Cascade)
   targetCurrency   Currency @relation("TargetCurrency", fields: [targetCurrencyId], references: [id], onDelete: Cascade)
 
@@ -520,8 +528,8 @@ model ExchangeRate {
 
 model Media {
   id           String             @id @default(cuid())
-  objectId     String
-  objectType   ObjectType
+  objectId     String             @map("object_id")
+  objectType   ObjectType         @map("object_type")
   kind         MediaKind          @default(IMAGE)
   url          String
   type         MediaType          @default(GALLERY)
@@ -540,7 +548,7 @@ model MediaTranslation {
   id        String       @id @default(cuid())
   mediaId   String       @map("media_id")
   language  EnumLanguage
-  altText   String
+  altText   String       @map("alt_text")
   createdAt DateTime     @default(now()) @map("created_at")
   updatedAt DateTime     @updatedAt() @map("updated_at")
   media     Media        @relation(fields: [mediaId], references: [id], onDelete: Cascade)
@@ -576,7 +584,6 @@ model Category {
   children     Category[]            @relation("CategoryHierarchy")
   products     Product[]
   seo          CategorySeo[]
-  promotions   ProductPromotion[]    @relation("CategoryPromotions")
   attributes   CategoryAttribute[]
 
   @@map("categories")
@@ -605,21 +612,21 @@ model CategorySeo {
   categoryId String       @map("category_id")
   category   Category     @relation(fields: [categoryId], references: [id], onDelete: Cascade)
 
-  metaTitle       String? @db.VarChar(255)
-  metaDescription String? @db.VarChar(500)
+  metaTitle       String? @map("meta_title") @db.VarChar(255)
+  metaDescription String? @map("meta_description") @db.VarChar(500)
   keywords        String? @db.VarChar(500)
 
-  ogTitle       String? @db.VarChar(255)
-  ogDescription String? @db.VarChar(500)
-  ogImage       String? @db.VarChar(500)
+  ogTitle       String? @map("og_title") @db.VarChar(255)
+  ogDescription String? @map("og_description") @db.VarChar(500)
+  ogImage       String? @map("og_image") @db.VarChar(500)
 
   canonical String? @db.VarChar(500)
   robots    String? @db.VarChar(100)
 
-  jsonLd Json?
+  jsonLd Json? @map("json_ld")
 
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt()
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt() @map("updated_at")
 
   @@map("category_seo")
 }
@@ -737,6 +744,36 @@ enum PriceType {
   WHOLESALE
   SALE
   SPECIAL
+}
+
+enum ConditionType {
+  PRODUCT
+  VARIANT
+  CATEGORY
+  CART_TOTAL
+  QUANTITY
+}
+
+enum PromotionTargetType {
+  PRODUCT
+  VARIANT
+  CATEGORY
+}
+
+enum ConditionOperator {
+  EQ
+  GT
+  GTE
+  LT
+  LTE
+  IN
+}
+
+enum ActionType {
+  PERCENT_DISCOUNT
+  FIXED_DISCOUNT
+  FREE_SHIPPING
+  BUY_X_GET_Y
 }
 
 enum ObjectType {
