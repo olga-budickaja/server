@@ -20,9 +20,6 @@ export class ColorService {
 		const skip = (page - 1) * limit
 		const colors = await this.prisma.color.findMany({
 			where: { storeId },
-			include: {
-				products: true
-			},
 			skip,
 			take: limit,
 			orderBy: { createdAt: 'desc' }

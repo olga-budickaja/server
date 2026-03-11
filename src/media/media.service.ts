@@ -281,12 +281,14 @@ export class MediaService {
 				throw new NotFoundException(message)
 			}
 
-			for (let i = 0; i < ids.length; i++) {
-				await tx.media.update({
-					where: { id: ids[i] },
-					data: { order: i + 1 }
-				})
-			}
+			await Promise.all(
+				ids.map((id, index) =>
+					tx.media.update({
+						where: { id },
+						data: { order: index + 1 }
+					})
+				)
+			)
 		})
 	}
 

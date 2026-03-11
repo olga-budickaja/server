@@ -20,7 +20,6 @@ import { MediaModule } from './media/media.module'
 import { OrderModule } from './order/order.module'
 import { ProductGroupModule } from './product/product-group/product-group.module'
 import { ProductPromotionModule } from './product/product-promotion/product-promotion.module'
-import { ProductSizeModule } from './product/product-size/product-size.module'
 import { ProductModule } from './product/product.module'
 import { ReviewModule } from './review/review.module'
 import { CategorySeoModule } from './seo/category-seo/category-seo.module'
@@ -57,7 +56,6 @@ import { UserModule } from './user/user.module'
 		MailModule,
 		RecoveryModule,
 		CronModule,
-		ProductSizeModule,
 		ProductPromotionModule,
 		ProductGroupModule,
 		AttributeModule

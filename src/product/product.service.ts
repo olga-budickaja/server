@@ -62,7 +62,11 @@ export class ProductService {
 			include: productCatalogInclude(lang, currencyId),
 			skip,
 			take: limit,
-			orderBy: { order: 'desc' }
+			orderBy: { order: 'asc' }
+		})
+
+		products.forEach((product: ProductCatalogPayload) => {
+			this.sortProductAttribute(product)
 		})
 
 		const productsWithPromotions =
@@ -161,7 +165,11 @@ export class ProductService {
 
 		await this.validateProduct(storeId, productId, userId, lang)
 
-		if (product) return await this.getProductWithPromotion(product)
+		if (product) {
+			this.sortProductAttribute(product)
+
+			return await this.getProductWithPromotion(product)
+		}
 	}
 
 	async getProductPageForUser(
@@ -182,6 +190,8 @@ export class ProductService {
 				this.messageService.notFound('product', lang)
 			)
 		}
+
+		this.sortProductAttribute(product)
 
 		const productWithPromotion = await this.getProductWithPromotion(product)
 
@@ -396,12 +406,14 @@ export class ProductService {
 				throw new NotFoundException(message)
 			}
 
-			for (let i = 0; i < ids.length; i++) {
-				await tx.product.update({
-					where: { id: ids[i] },
-					data: { order: i + 1 }
-				})
-			}
+			await Promise.all(
+				ids.map((id, index) =>
+					tx.product.update({
+						where: { id },
+						data: { order: index + 1 }
+					})
+				)
+			)
 		})
 	}
 
@@ -600,7 +612,7 @@ export class ProductService {
 				objectType: 'PRODUCT'
 			},
 			orderBy: {
-				order: 'desc'
+				order: 'asc'
 			}
 		})
 
@@ -876,5 +888,30 @@ export class ProductService {
 				await tx.productPrice.createMany({ data: priceRecords })
 			}
 		})
+	}
+
+	private sortProductAttribute(
+		product: ProductPayload | ProductCatalogPayload
+	) {
+		if (product.attributes) {
+			product.attributes.forEach(attr => {
+				const values = attr.attributeValue
+				if (values && Array.isArray(values)) {
+					const typedValues = values as {
+						id: string
+						order: number | null
+						attributeId: string
+						value: string
+						label: string | null
+					}[]
+
+					typedValues.sort((a, b) => {
+						const orderA = a.order ?? 0
+						const orderB = b.order ?? 0
+						return orderB - orderA
+					})
+				}
+			})
+		}
 	}
 }

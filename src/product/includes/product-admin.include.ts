@@ -8,7 +8,8 @@ export const productAdminInclude = {
 	bundleItemsAsProduct: true,
 	attributes: {
 		include: {
-			attributeValue: true
+			attributeValue: true,
+			attribute: true
 		}
 	},
 	productVariants: {

@@ -5,10 +5,17 @@ import {
 	NotFoundException
 } from '@nestjs/common'
 import { PrismaService } from 'prisma.service'
+import {
+	Attribute,
+	Category,
+	CategoryAttribute
+} from 'src/generated/prisma/client'
+import type { EnumLanguage } from 'src/generated/prisma/enums'
 import { MessagesService } from 'src/languages/messages/messages.service'
 import { mapLanguage } from 'src/languages/utils/map-language.util'
 import { MediaService } from 'src/media/media.service'
 import { ProductService } from 'src/product/product.service'
+import { buildBreadcrumbs } from 'src/utils/build-breadcrumbs.util'
 import { generateUniqueSlug } from 'src/utils/generate-unique-slug'
 
 import { BreadcrumbItem } from '../types/breadcrumb.type'
@@ -31,13 +38,23 @@ export class CategoryService {
 			where: { storeId },
 			include: {
 				translations: true,
-				attributes: true,
+				attributes: {
+					include: {
+						attribute: true
+					}
+				},
 				seo: true,
 				parent: true
 			}
 		})
 
-		return this.findCategoriesWithMedia(categories)
+		if (categories) {
+			categories.forEach(category => {
+				this.sortCategoryAttribute(category)
+			})
+
+			return this.findCategoriesWithMedia(categories)
+		}
 	}
 
 	async getAllCategoriesForFrontend(storeId: string, lang: string) {
@@ -61,6 +78,12 @@ export class CategoryService {
 			}
 		})
 
+		if (categories) {
+			categories.forEach(category => {
+				this.sortCategoryAttribute(category)
+			})
+		}
+
 		const categoriesWithMedia =
 			await this.findCategoriesWithMedia(categories)
 
@@ -72,9 +95,7 @@ export class CategoryService {
 				createdAt: cat.createdAt,
 				updatedAt: cat.updatedAt,
 				preview: cat.preview ?? undefined,
-				translations: cat.translations.filter(
-					t => t.language === mapLanguage(lang)
-				)
+				translations: cat.translations
 			}))
 
 		return this.buildTree(filteredCategories)
@@ -102,39 +123,8 @@ export class CategoryService {
 			)
 		}
 
-		const breadcrumbs: BreadcrumbItem[] = []
-		let parentId: string | null = current.parentId
-
-		while (parentId) {
-			const parent = map.get(parentId)
-			if (!parent) break
-
-			const translation = parent.translations.find(
-				t => t.language === mapLanguage(lang)
-			)
-
-			breadcrumbs.unshift({
-				id: parent.id,
-				title: translation?.title ?? '',
-				slug: translation?.slug ?? ''
-			})
-
-			parentId = parent.parentId
-		}
-
-		const currentTranslation = current.translations.find(
-			t => t.language === mapLanguage(lang)
-		)
-
-		breadcrumbs.push({
-			id: current.id,
-			title: currentTranslation?.title ?? '',
-			slug: currentTranslation?.slug ?? ''
-		})
-
-		return breadcrumbs
+		return buildBreadcrumbs(current, lang)
 	}
-
 	async getById(categoryId: string, lang: string = 'en') {
 		const category = await this.prisma.category.findUnique({
 			where: {
@@ -143,9 +133,21 @@ export class CategoryService {
 			include: {
 				seo: true,
 				translations: true,
-				attributes: true
+				attributes: {
+					include: {
+						attribute: true
+					}
+				}
 			}
 		})
+
+		if (!category) {
+			throw new NotFoundException(
+				this.messageService.notFound('category', lang)
+			)
+		}
+
+		this.sortCategoryAttribute(category)
 
 		if (!category) {
 			throw new NotFoundException(
@@ -172,6 +174,14 @@ export class CategoryService {
 
 	async getByIdForFrontend(categoryId: string, lang: string) {
 		const category = await this.getById(categoryId, lang)
+
+		if (!category) {
+			throw new NotFoundException(
+				this.messageService.notFound('category', lang)
+			)
+		}
+
+		this.sortCategoryAttribute(category)
 
 		const translation = category.translations.find(
 			t => t.language === mapLanguage(lang)
@@ -242,6 +252,7 @@ export class CategoryService {
 	}
 
 	async update(
+		storeId: string,
 		categoryId: string,
 		dto: UpdateCategoryDto,
 		lang: string = 'en'
@@ -265,57 +276,47 @@ export class CategoryService {
 			}
 		}
 
-		const translationsData = dto.translations
-			? await Promise.all(
-					dto.translations.map(async t => {
-						const [slug] = await generateUniqueSlug(
-							[t.title],
-							this.prisma
-						)
-						return {
-							storeId: t.storeId,
-							language: t.language,
-							title: t.title,
-							description: t.description,
-							slug
-						}
-					})
-				)
-			: []
+		await this.validateParent(categoryId, dto.parentId, storeId, lang)
 
-		const updatedCategory = await this.prisma.category.update({
+		await this.prisma.category.update({
 			where: { id: categoryId },
 			data: {
 				parentId: dto.parentId ?? undefined,
-				order: dto.order,
-				translations: dto.translations
-					? {
-							deleteMany: {},
-							create: translationsData
-						}
-					: undefined,
-				attributes: dto.attributeIds
-					? {
-							deleteMany: {},
-							createMany: {
-								data: dto.attributeIds.map(attributeId => ({
-									attributeId,
-									isRequired: dto.isRequired ?? false
-								}))
-							}
-						}
-					: undefined
-			},
+				order: dto.order
+			}
+		})
+
+		if (dto.translations?.length) {
+			await this.upsertCategoryTranslations(
+				categoryId,
+				storeId,
+				dto.translations
+			)
+		}
+
+		if (dto.attributeIds) {
+			await this.prisma.categoryAttribute.deleteMany({
+				where: { categoryId }
+			})
+			await this.prisma.categoryAttribute.createMany({
+				data: dto.attributeIds.map(attributeId => ({
+					categoryId,
+					attributeId,
+					isRequired: dto.isRequired ?? false
+				}))
+			})
+		}
+
+		return this.prisma.category.findUnique({
+			where: { id: categoryId },
 			include: {
 				translations: true,
 				parent: true,
 				attributes: true,
-				children: true,
-				seo: true
+				seo: true,
+				children: true
 			}
 		})
-
-		return updatedCategory
 	}
 
 	async reorder(
@@ -342,12 +343,14 @@ export class CategoryService {
 				throw new NotFoundException(message)
 			}
 
-			for (let i = 0; i < ids.length; i++) {
-				await tx.category.update({
-					where: { id: ids[i] },
-					data: { order: i + 1 }
-				})
-			}
+			await Promise.all(
+				ids.map((id, index) =>
+					tx.category.update({
+						where: { id },
+						data: { order: index + 1 }
+					})
+				)
+			)
 		})
 	}
 
@@ -372,20 +375,12 @@ export class CategoryService {
 			}
 		})
 
-		const previewMap = new Map<string, (typeof media)[number]>()
+		const previewMap = new Map(media.map(m => [m.objectId, m]))
 
-		for (const m of media) {
-			if (!previewMap.has(m.objectId)) {
-				previewMap.set(m.objectId, m)
-			}
-		}
-
-		const categoriesWithPreview = categories.map(category => ({
+		return categories.map(category => ({
 			...category,
 			preview: previewMap.get(category.id) ?? null
 		}))
-
-		return categoriesWithPreview
 	}
 
 	private buildTree(
@@ -398,5 +393,90 @@ export class CategoryService {
 				...cat,
 				children: this.buildTree(categories, cat.id)
 			}))
+	}
+
+	private async validateParent(
+		categoryId: string,
+		parentId: string | null | undefined,
+		storeId: string,
+		lang: string
+	) {
+		if (!parentId) return
+
+		if (parentId === categoryId) {
+			const message = this.messageService.conflict('category', lang)
+			throw new ConflictException(message)
+		}
+
+		const parent = await this.prisma.category.findUnique({
+			where: { id: parentId, storeId }
+		})
+
+		if (!parent) {
+			throw new NotFoundException(
+				this.messageService.notFound('parent-category', lang)
+			)
+		}
+	}
+
+	private async upsertCategoryTranslations(
+		categoryId: string,
+		storeId: string,
+		translations: {
+			language: EnumLanguage
+			title: string
+			description?: string
+		}[]
+	) {
+		if (!translations || translations.length === 0) return []
+
+		const translationsData = await Promise.all(
+			translations.map(async t => {
+				const [slug] = await generateUniqueSlug([t.title], this.prisma)
+				return {
+					storeId,
+					language: t.language,
+					title: t.title,
+					description: t.description,
+					slug,
+					categoryId
+				}
+			})
+		)
+
+		await this.prisma.categoryTranslation.deleteMany({
+			where: { categoryId }
+		})
+
+		return this.prisma.categoryTranslation.createMany({
+			data: translationsData
+		})
+	}
+
+	private sortCategoryAttribute(
+		category: Category & {
+			attributes: (CategoryAttribute & { attribute: Attribute })[]
+		}
+	) {
+		if (category.attributes) {
+			category.attributes.forEach(attr => {
+				const values = attr.attribute
+				if (values && Array.isArray(values)) {
+					const typedValues = values as {
+						id: string
+						order: number | null
+						attributeId: string
+						value: string
+						label: string | null
+					}[]
+
+					typedValues.sort((a, b) => {
+						const orderA = a.order ?? 0
+						const orderB = b.order ?? 0
+						return orderB - orderA
+					})
+				}
+			})
+		}
 	}
 }

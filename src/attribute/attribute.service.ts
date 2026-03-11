@@ -39,9 +39,9 @@ export class AttributeService {
 		const data = await this.prisma.attribute.findMany({
 			where: { storeId },
 			include: {
-				values: true,
+				values: { orderBy: { order: 'asc' } },
 				translations: {
-					orderBy: { name: 'desc' }
+					orderBy: { name: 'asc' }
 				}
 			},
 			skip,
@@ -65,10 +65,10 @@ export class AttributeService {
 			where: { storeId, isFilterable: true },
 			include: {
 				values: {
-					orderBy: { order: 'desc' }
+					orderBy: { order: 'asc' }
 				},
 				translations: {
-					orderBy: { name: 'desc' }
+					orderBy: { name: 'asc' }
 				}
 			}
 		})
@@ -304,9 +304,9 @@ export class AttributeService {
 				throw new NotFoundException(message)
 			}
 
-			await this.prisma.$transaction(
+			await Promise.all(
 				ids.map((id, index) =>
-					this.prisma.attributeValue.update({
+					tx.attributeValue.update({
 						where: { id },
 						data: { order: index + 1 }
 					})

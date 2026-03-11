@@ -94,13 +94,14 @@ export class CategoryController {
 	@UsePipes(new ValidationPipe({ transform: true }))
 	@HttpCode(201)
 	@Auth()
-	@Put(':categoryId')
+	@Put(':storeId/:categoryId')
 	async update(
+		@Param('storeId') storeId: string,
 		@Param('categoryId') categoryId: string,
 		@Body() dto: UpdateCategoryDto,
 		@Lang() lang: string
 	) {
-		return this.categoryService.update(categoryId, dto, lang)
+		return this.categoryService.update(storeId, categoryId, dto, lang)
 	}
 
 	@Auth()
