@@ -2,6 +2,7 @@
 	"not_found": {
 		"user": "User not found or access denied",
 		"color": "Color not found or access denied",
+		"promotion": "Promotion not found or access denied",
 		"token": "Token not found or access denied",
 		"category": "Category not found or access denied",
 		"attribute": "No such attribute found. Create a new one.",
@@ -9,6 +10,7 @@
 		"seo": "SEO data not found or access denied",
 		"store": "Store not found or access denied",
 		"product": "Product not found or access denied",
+		"products": "There are no products in the category yet or access is denied",
 		"parent-category": "Parent category not found or access denied",
 		"data": "Data to update not provided or access denied",
 		"currency": "Such currency not found or access denied",

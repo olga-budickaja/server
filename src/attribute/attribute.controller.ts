@@ -4,16 +4,23 @@ import {
 	Delete,
 	Get,
 	HttpCode,
-	Param,
 	Patch,
 	Post,
 	Put,
+	Req,
+	UseInterceptors,
 	UsePipes,
 	ValidationPipe
 } from '@nestjs/common'
 import { Auth } from 'src/auth/decorators/auth.decorator'
 import { Roles } from 'src/auth/decorators/role.decorstor'
+import { SlugEntityType } from 'src/generated/prisma/enums'
 import { Lang } from 'src/languages/decorators/lang.decorator'
+import { CreateSlugs } from 'src/slug/decorators/create-slug.decorator'
+import { SlugEntity } from 'src/slug/decorators/slug-entity.decorator'
+import { SlugInterceptor } from 'src/slug/interceptors/slug.interceptor'
+import type { StoreRequest } from 'src/store/types/request-store.type'
+import { CurrentUser } from 'src/user/decorators/user.decorator'
 
 import { AttributeService } from './attribute.service'
 import {
@@ -22,60 +29,85 @@ import {
 } from './dto/create-attribute.dto'
 import { ReorderAttributeDto } from './dto/reorder-attribute.dto'
 
-@Controller('attributes')
+@Controller(':storeSlug/attributes')
 export class AttributeController {
 	constructor(private readonly attributeService: AttributeService) {}
 
 	@Auth()
 	@Roles('ADMIN', 'CONTENT_MANAGER')
-	@Get(':storeId')
+	@Get('all')
 	async getAllAttributesForAdmin(
-		@Param('storeId') storeId: string,
+		@Req() req: StoreRequest,
 		@Lang() lang: string
 	) {
 		return await this.attributeService.getAllAttributesForAdmin(
-			storeId,
+			req.storeId,
 			lang
 		)
 	}
 
-	@Get('all/:storeId')
+	@Get()
 	async getAllAttributesForFrontend(
-		@Param('storeId') storeId: string,
+		@Req() req: StoreRequest,
 		@Lang() lang: string
 	) {
 		return await this.attributeService.getAllAttributesForFrontend(
-			storeId,
+			req.storeId,
 			lang
 		)
+	}
+
+	@Auth()
+	@Get('by-id/:attributeSlug')
+	@Roles('ADMIN', 'CONTENT_MANAGER')
+	async getById(
+		@Req() req: StoreRequest,
+		@SlugEntity({
+			entityType: SlugEntityType.ATTRIBUTE,
+			param: 'attributeSlug'
+		})
+		attributeId: string,
+		@Lang() lang: string
+	) {
+		return this.attributeService.getById(attributeId, req.storeId, lang)
 	}
 
 	@UsePipes(new ValidationPipe({ transform: true }))
 	@HttpCode(201)
 	@Auth()
 	@Roles('ADMIN', 'CONTENT_MANAGER')
-	@Post(':storeId')
+	@Post()
+	@UseInterceptors(SlugInterceptor)
+	@CreateSlugs({ entityType: 'ATTRIBUTE' })
 	async create(
-		@Param('storeId') storeId: string,
+		@Req() req: StoreRequest,
 		@Body() dto: CreateAttributeDto,
 		@Lang() lang: string
 	) {
-		return this.attributeService.create(storeId, dto, lang)
+		return this.attributeService.create(req.storeId, dto, lang)
 	}
 
 	@UsePipes(new ValidationPipe({ transform: true }))
 	@HttpCode(201)
 	@Auth()
-	@Put(':storeid/:attributeId')
+	@Put(':attributeSlug')
+	@UseInterceptors(SlugInterceptor)
+	@CreateSlugs({ entityType: 'ATTRIBUTE' })
 	async update(
-		@Param('attributeId') attributeId: string,
-		@Param('storeId') storeId: string,
+		@SlugEntity({
+			entityType: SlugEntityType.ATTRIBUTE,
+			param: 'attributeSlug'
+		})
+		attributeId: string,
+		@Req() req: StoreRequest,
+		@CurrentUser('id') userId: string,
 		@Body() dto: UpdateAttributeDto,
 		@Lang() lang: string
 	) {
 		return this.attributeService.updateAttribute(
 			attributeId,
-			storeId,
+			req.storeId,
+			userId,
 			dto,
 			lang
 		)
@@ -83,20 +115,34 @@ export class AttributeController {
 
 	@Auth()
 	@Roles('ADMIN', 'CONTENT_MANAGER')
-	@Patch(':storeId')
+	@Patch()
 	async reorder(
 		@Body() dto: ReorderAttributeDto,
-		@Param('storeId') storeId: string,
+		@Req() req: StoreRequest,
 		@Lang() lang: string
 	) {
-		return this.attributeService.reorder(storeId, dto, lang)
+		return this.attributeService.reorder(req.storeId, dto, lang)
 	}
 
 	@HttpCode(204)
 	@Auth()
 	@Roles('ADMIN', 'CONTENT_MANAGER')
-	@Delete(':id')
-	async delete(@Param('id') id: string) {
-		return this.attributeService.delete(id)
+	@Delete(':attributeSlug')
+	async delete(
+		@SlugEntity({
+			entityType: SlugEntityType.ATTRIBUTE,
+			param: 'attributeSlug'
+		})
+		attributeId: string,
+		@Req() req: StoreRequest,
+		@CurrentUser('id') userId: string,
+		@Lang() lang: string
+	) {
+		return this.attributeService.delete(
+			req.storeId,
+			userId,
+			attributeId,
+			lang
+		)
 	}
 }

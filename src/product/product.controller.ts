@@ -4,84 +4,153 @@ import {
 	Delete,
 	Get,
 	HttpCode,
-	Param,
 	Patch,
 	Post,
 	Put,
 	Query,
+	Req,
+	UseInterceptors,
 	UsePipes,
 	ValidationPipe
 } from '@nestjs/common'
 import { Auth } from 'src/auth/decorators/auth.decorator'
 import { Roles } from 'src/auth/decorators/role.decorstor'
+import { SlugEntityType } from 'src/generated/prisma/enums'
 import { Lang } from 'src/languages/decorators/lang.decorator'
+import { CreateSlugs } from 'src/slug/decorators/create-slug.decorator'
+import { SlugEntity } from 'src/slug/decorators/slug-entity.decorator'
+import { SlugInterceptor } from 'src/slug/interceptors/slug.interceptor'
+import type { StoreRequest } from 'src/store/types/request-store.type'
 import { CurrentUser } from 'src/user/decorators/user.decorator'
 
 import { CreateProductDto, UpdateProductDto } from './dto/create-product.dto'
 import { ReorderProductDto } from './dto/reorder-product.dto'
 import { ProductService } from './product.service'
 
-@Controller('products')
+@Controller(':storeId/products')
 export class ProductController {
 	constructor(private readonly productService: ProductService) {}
 
-	@Get('all/:storeId')
+	@Get()
 	async getAllProducts(
-		@Param('storeId') storeId: string,
+		@Req() req: StoreRequest,
 		@Lang() lang: string,
 		@Query('page') page: string,
+		@Query('searchTerm') searchTerm: string,
 		@Query('limit') limit: string
 	) {
 		const pageNumber = parseInt(page) || 1
 		const limitNumber = parseInt(limit) || 10
 		return await this.productService.getAllProducts(
-			storeId,
+			req.storeId,
 			lang,
+			searchTerm,
 			pageNumber,
 			limitNumber
 		)
 	}
 
-	@Get(':storeId/:categoryId')
-	async getProductWithBreadcrumbs(
-		@Param('storeId') storeId: string,
-		@Param('productId') productId: string,
+	@Get('most-popular')
+	async getMostPopular(
+		@Req() req: StoreRequest,
+		@Lang() lang: string,
+		@Query('page') page: string,
+		@Query('searchTerm') searchTerm: string,
+		@Query('limit') limit: string
+	) {
+		const pageNumber = parseInt(page) || 1
+		const limitNumber = parseInt(limit) || 10
+		return await this.productService.getMostPopular(
+			req.storeId,
+			lang,
+			searchTerm,
+			pageNumber,
+			limitNumber
+		)
+	}
+
+	@Get(':categorySlug/:productSlug/similar')
+	async getSimular(
+		@Req() req: StoreRequest,
+		@SlugEntity({
+			entityType: SlugEntityType.CATEGORY,
+			param: 'categorySlug'
+		})
+		categoryId: string,
+		@SlugEntity({
+			entityType: SlugEntityType.PRODUCT,
+			param: 'productSlug'
+		})
+		productId: string,
 		@Lang() lang: string
 	) {
-		return await this.productService.getProductWithBreadcrumbs(
-			storeId,
+		return await this.productService.getSimilar(
+			req.storeId,
+			categoryId,
 			productId,
 			lang
 		)
 	}
 
+	@Get(':storeId/:categorySlug')
+	async getByCategory(
+		@Req() req: StoreRequest,
+		@SlugEntity({
+			entityType: SlugEntityType.CATEGORY,
+			param: 'categorySlug'
+		})
+		categoryId: string,
+		@Lang() lang: string,
+		@Query('page') page: string,
+		@Query('searchTerm') searchTerm: string,
+		@Query('limit') limit: string
+	) {
+		const pageNumber = parseInt(page) || 1
+		const limitNumber = parseInt(limit) || 10
+		return await this.productService.getByCategoryId(
+			req.storeId,
+			categoryId,
+			lang,
+			searchTerm,
+			pageNumber,
+			limitNumber
+		)
+	}
+
 	@Auth()
 	@Roles('ADMIN', 'CONTENT_MANAGER')
-	@Get('by-id-for-admin/:storeId/:productId')
+	@Get('by-id/:productSlug')
 	async getById(
-		@Param('storeId') storeId: string,
-		@Param('productId') productId: string,
+		@Req() req: StoreRequest,
+		@SlugEntity({
+			entityType: SlugEntityType.PRODUCT,
+			param: 'productSlug'
+		})
+		productId: string,
 		@CurrentUser('id') userId: string,
 		@Lang() lang: string
 	) {
 		return this.productService.getByIdForAdmin(
 			productId,
-			storeId,
+			req.storeId,
 			userId,
 			lang
 		)
 	}
 
 	@Auth()
-	@Get('by-id/:storeId/:productId')
+	@Get(':productSlug')
 	async getByIdForFrontend(
-		@Param('storeId') storeId: string,
-		@Param('productId') productId: string,
-		@Param('variantId') variantId: string,
+		@Req() req: StoreRequest,
+		@SlugEntity({
+			entityType: SlugEntityType.PRODUCT,
+			param: 'productSlug'
+		})
+		productId: string,
 		@Lang() lang: string
 	) {
 		return this.productService.getProductPageForUser(
-			storeId,
+			req.storeId,
 			productId,
 			lang
 		)
@@ -91,30 +160,38 @@ export class ProductController {
 	@HttpCode(201)
 	@Auth()
 	@Roles('ADMIN', 'CONTENT_MANAGER')
-	@Post(':storeId')
+	@Post()
+	@UseInterceptors(SlugInterceptor)
+	@CreateSlugs({ entityType: SlugEntityType.PRODUCT })
 	async create(
-		@Param('storeId') storeId: string,
+		@Req() req: StoreRequest,
 		@CurrentUser('id') userId: string,
 		@Body() dto: CreateProductDto,
 		@Lang() lang: string
 	) {
-		return this.productService.createProduct(storeId, userId, dto, lang)
+		return this.productService.createProduct(req.storeId, userId, dto, lang)
 	}
 
 	@UsePipes(new ValidationPipe({ transform: true }))
 	@HttpCode(201)
 	@Auth()
-	@Put(':storeId/:productId')
+	@Put(':productSlug')
+	@UseInterceptors(SlugInterceptor)
+	@CreateSlugs({ entityType: SlugEntityType.PRODUCT })
 	async update(
-		@Param('storeId') storeId: string,
-		@Param('productId') productId: string,
+		@Req() req: StoreRequest,
+		@SlugEntity({
+			entityType: SlugEntityType.PRODUCT,
+			param: 'productSlug'
+		})
+		productId: string,
 		@CurrentUser('id') userId: string,
 		@Body() dto: UpdateProductDto,
 		@Lang() lang: string
 	) {
 		return this.productService.updateProduct(
 			productId,
-			storeId,
+			req.storeId,
 			userId,
 			dto,
 			lang
@@ -123,26 +200,30 @@ export class ProductController {
 
 	@Auth()
 	@Roles('ADMIN', 'CONTENT_MANAGER')
-	@Patch(':storeId')
+	@Patch()
 	async reorder(
-		@Body() dto: ReorderProductDto,
-		@Param('storeId') storeId: string,
+		@Req() req: StoreRequest,
 		@CurrentUser('id') userId: string,
+		@Body() dto: ReorderProductDto,
 		@Lang() lang: string
 	) {
-		return this.productService.reorder(storeId, userId, dto, lang)
+		return this.productService.reorder(req.storeId, userId, dto, lang)
 	}
 
 	@HttpCode(204)
 	@Auth()
 	@Roles('ADMIN', 'CONTENT_MANAGER')
-	@Delete(':storeId/:productId')
+	@Delete(':productSlug')
 	async delete(
-		@Param('storeId') storeId: string,
 		@CurrentUser('id') userId: string,
-		@Param('productId') productId: string,
+		@Req() req: StoreRequest,
+		@SlugEntity({
+			entityType: SlugEntityType.PRODUCT,
+			param: 'productSlug'
+		})
+		productId: string,
 		@Lang() lang: string
 	) {
-		return this.productService.delete(storeId, productId, userId, lang)
+		return this.productService.delete(req.storeId, productId, userId, lang)
 	}
 }

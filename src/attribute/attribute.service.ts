@@ -6,7 +6,6 @@ import {
 import { PrismaService } from 'prisma.service'
 import { Prisma } from 'src/generated/prisma/client'
 import { MessagesService } from 'src/languages/messages/messages.service'
-import { generateUniqueSlug } from 'src/utils/generate-unique-slug'
 
 import {
 	CreateAttributeDto,
@@ -76,20 +75,36 @@ export class AttributeService {
 		return attributes
 	}
 
+	async getById(attributeId: string, storeId: string, lang: string = 'en') {
+		await this.validateStore(storeId, lang)
+
+		const attribute = await this.prisma.attribute.findUnique({
+			where: { id: attributeId },
+			include: {
+				translations: true,
+				values: { include: { translations: true } }
+			}
+		})
+
+		if (!attribute) {
+			throw new NotFoundException(
+				this.messageService.notFound('attribute', lang)
+			)
+		}
+
+		return attribute
+	}
+
 	async create(
 		storeId: string,
 		dto: CreateAttributeDto,
 		lang: string = 'en'
 	) {
+		await this.validateStore(storeId, lang)
 		if (!dto.translations || dto.translations.length === 0) {
 			const message = this.messageService.required('slug', lang)
 			throw new BadRequestException(message)
 		}
-
-		const slugs = await generateUniqueSlug(
-			dto.translations.map(t => t.name),
-			this.prisma
-		)
 
 		return this.prisma.attribute.create({
 			data: {
@@ -98,11 +113,10 @@ export class AttributeService {
 				isFilterable: dto.isFilterable ?? false,
 				isRequired: dto.isRequired ?? false,
 				translations: {
-					create: dto.translations.map((t, i) => ({
+					create: dto.translations.map(t => ({
 						storeId,
 						language: t.language,
-						name: t.name,
-						slug: slugs[i]
+						name: t.name
 					}))
 				},
 				values: dto.values
@@ -136,41 +150,28 @@ export class AttributeService {
 	async updateAttribute(
 		attributeId: string,
 		storeId: string,
+		userId: string,
 		dto: UpdateAttributeDto,
 		lang: string = 'en'
 	) {
-		const attribute = await this.prisma.attribute.findUnique({
-			where: { id: attributeId },
-			include: {
-				translations: true,
-				values: { include: { translations: true } }
-			}
-		})
+		await this.validateStore(storeId, lang)
+		const attribute = await this.validateAttribute(
+			storeId,
+			attributeId,
+			userId,
+			lang
+		)
 
-		if (!attribute) {
-			throw new NotFoundException(
-				this.messageService.notFound('attribute', lang)
-			)
-		}
-
-		const slugs = dto.translations
-			? await generateUniqueSlug(
-					dto.translations.map(t => t.name),
-					this.prisma
-				)
-			: []
-
-		const translationUpserts = dto.translations?.map((t, i) => ({
+		const translationUpserts = dto.translations?.map(t => ({
 			where: {
 				attributeId_language: { attributeId, language: t.language }
 			},
-			update: { name: t.name, slug: slugs[i] },
+			update: { name: t.name },
 			create: {
 				attributeId,
 				storeId,
 				language: t.language,
-				name: t.name,
-				slug: slugs[i]
+				name: t.name
 			}
 		}))
 
@@ -315,9 +316,16 @@ export class AttributeService {
 		})
 	}
 
-	async delete(id: string) {
+	async delete(
+		storeId: string,
+		userId: string,
+		attributeId: string,
+		lang: string
+	) {
+		await this.validateStore(storeId, lang)
+		await this.validateAttribute(storeId, attributeId, userId, lang)
 		return await this.prisma.attribute.delete({
-			where: { id }
+			where: { id: attributeId }
 		})
 	}
 
@@ -333,5 +341,34 @@ export class AttributeService {
 		}
 
 		return store
+	}
+
+	private async validateAttribute(
+		storeId: string,
+		attributeId: string,
+		userId: string,
+		lang: string
+	) {
+		const attribute = await this.prisma.attribute.findUniqueOrThrow({
+			where: {
+				id: attributeId,
+				storeId,
+				store: {
+					OR: [{ ownerId: userId }, { staffs: { some: { userId } } }]
+				}
+			},
+			include: {
+				translations: true,
+				values: { include: { translations: true } }
+			}
+		})
+
+		if (!attribute) {
+			throw new NotFoundException(
+				this.messageService.notFound('attribute', lang)
+			)
+		}
+
+		return attribute
 	}
 }

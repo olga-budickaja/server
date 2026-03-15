@@ -4,23 +4,19 @@ import {
 	NotFoundException
 } from '@nestjs/common'
 import { PrismaService } from 'prisma.service'
+import { BreadcrumbService } from 'src/breadcrumb/breadcrumb.service'
 import {
 	BundleItem,
-	type Category,
-	type CategoryTranslation,
 	Media,
-	type Prisma,
-	type Product,
+	Prisma,
 	type ProductTranslation,
 	type Promotion,
 	type PromotionAction
 } from 'src/generated/prisma/client'
+import { SortOrder } from 'src/generated/prisma/internal/prismaNamespace'
 import { MessagesService } from 'src/languages/messages/messages.service'
 import { mapLanguage } from 'src/languages/utils/map-language.util'
 import { MediaService } from 'src/media/media.service'
-import { BreadcrumbItem } from 'src/types/breadcrumb.type'
-import { buildBreadcrumbs } from 'src/utils/build-breadcrumbs.util'
-import { generateUniqueSlug } from 'src/utils/generate-unique-slug'
 
 import {
 	CreateProductDto,
@@ -32,7 +28,6 @@ import {
 } from './dto/create-product.dto'
 import { ReorderProductDto } from './dto/reorder-product.dto'
 import { productAdminInclude } from './includes/product-admin.include'
-import { productBreadcrumbsInclude } from './includes/product-breadcrumbs.include'
 import { productCatalogInclude } from './includes/product-catalog.include'
 import { productUserInclude } from './includes/product-user.include'
 import {
@@ -41,6 +36,7 @@ import {
 	ProductPayload,
 	ProductVariantPayload
 } from './types/includes.type'
+import { SortBy } from './types/sorts.type'
 import { calculatePriceWithPromotions } from './utils/calculate-price-with-promotion'
 
 @Injectable()
@@ -48,106 +44,132 @@ export class ProductService {
 	constructor(
 		private prisma: PrismaService,
 		private readonly messageService: MessagesService,
-		private readonly mediaService: MediaService
+		private readonly mediaService: MediaService,
+		private readonly breadcrimbService: BreadcrumbService
 	) {}
-	async getAllProducts(storeId: string, lang: string, page = 1, limit = 10) {
-		const skip = (page - 1) * limit
 
-		const store = await this.validateStore(storeId, lang)
-
-		const currencyId = store.baseCurrencyId!
-
-		const products = await this.prisma.product.findMany({
-			where: { storeId },
-			include: productCatalogInclude(lang, currencyId),
-			skip,
-			take: limit,
-			orderBy: { order: 'asc' }
-		})
-
-		products.forEach((product: ProductCatalogPayload) => {
-			this.sortProductAttribute(product)
-		})
-
-		const productsWithPromotions =
-			await this.getProductsWithPromotion(products)
-
-		const data = productsWithPromotions.map(product => {
-			const prices = product.productVariants
-				.flatMap(v => v.prices)
-				.map(p => Number(p.amount))
-
-			const minPrice = prices.length ? Math.min(...prices) : null
-
-			return {
-				slug: product.translations[0].slug,
-				name: product.translations[0].title,
-				variants: product.productVariants,
-				minPrice
-			}
-		})
-
-		const total = await this.prisma.product.count({
-			where: { storeId }
-		})
-
-		return {
-			data,
-			meta: {
-				total,
-				page,
-				limit,
-				pages: Math.ceil(total / limit)
-			}
+	async getAllProducts(
+		storeId: string,
+		lang: string,
+		searchTerm: string,
+		page = 1,
+		limit = 10,
+		sortBy: SortBy = 'name',
+		sortOrder: SortOrder = 'asc'
+	) {
+		const where = {
+			storeId,
+			...this.getSearchTermFilter(searchTerm)
 		}
+		await this.searchProducts(
+			where,
+			storeId,
+			lang,
+			page,
+			limit,
+			sortBy,
+			sortOrder
+		)
 	}
 
-	async getProductWithBreadcrumbs(
+	async getByCategoryId(
 		storeId: string,
-		productId: string,
-		lang: string
-	): Promise<BreadcrumbItem[]> {
+		categoryId: string,
+		lang: string,
+		searchTerm: string,
+		page = 1,
+		limit = 10,
+		sortBy: SortBy = 'name',
+		sortOrder: SortOrder = 'asc'
+	) {
 		await this.validateStore(storeId, lang)
 
-		const product = (await this.prisma.product.findUnique({
-			where: { id: productId },
-			include: productBreadcrumbsInclude(lang)
-		})) as Product & {
-			translations: ProductTranslation[]
-			category:
-				| (Category & {
-						translations: CategoryTranslation[]
-						parent:
-							| (Category & {
-									translations: CategoryTranslation[]
-							  })
-							| null
-				  })
-				| null
+		const where: Prisma.ProductWhereInput = {
+			categoryId,
+			...this.getSearchTermFilter(searchTerm)
 		}
 
-		if (!product) {
+		await this.searchProducts(
+			where,
+			storeId,
+			lang,
+			page,
+			limit,
+			sortBy,
+			sortOrder
+		)
+	}
+
+	async getMostPopular(
+		storeId: string,
+		lang: string,
+		searchTerm: string,
+		page = 1,
+		limit = 10,
+		sortBy: SortBy = 'name',
+		sortOrder: SortOrder = 'asc'
+	) {
+		const mostPopular = await this.prisma.orderItem.groupBy({
+			where: { storeId },
+			by: ['productId'],
+			_count: {
+				id: true
+			},
+			orderBy: {
+				_count: {
+					id: 'desc'
+				}
+			}
+		})
+
+		const productIds = mostPopular
+			.map(item => item.productId)
+			.filter((id): id is string => !!id)
+
+		const where: Prisma.ProductWhereInput = {
+			id: {
+				in: productIds
+			},
+			...this.getSearchTermFilter(searchTerm)
+		}
+
+		await this.searchProducts(
+			where,
+			storeId,
+			lang,
+			page,
+			limit,
+			sortBy,
+			sortOrder
+		)
+	}
+
+	async getSimilar(
+		storeId: string,
+		categoryId: string,
+		productId: string,
+		lang: string
+	) {
+		await this.validateStore(storeId, lang)
+
+		const currentProduct = await this.getProductPageForUser(
+			storeId,
+			productId,
+			lang
+		)
+
+		if (!currentProduct) {
 			throw new NotFoundException(
 				this.messageService.notFound('product', lang)
 			)
 		}
 
-		const breadcrumbs: BreadcrumbItem[] = [
-			...buildBreadcrumbs(product.category ?? null, lang),
-			{
-				id: product.id,
-				title:
-					product.translations.find(
-						t => t.language === mapLanguage(lang)
-					)?.title ?? '',
-				slug:
-					product.translations.find(
-						t => t.language === mapLanguage(lang)
-					)?.slug ?? ''
-			}
-		]
+		const where: Prisma.ProductWhereInput = {
+			categoryId: categoryId,
+			NOT: { id: productId }
+		}
 
-		return breadcrumbs
+		return await this.searchProducts(where, storeId, lang)
 	}
 
 	async getByIdForAdmin(
@@ -266,11 +288,17 @@ export class ProductService {
 			})
 		}
 
+		const breadcrumbs = await this.breadcrimbService.getProductBreadcrumbs(
+			product.id,
+			storeId,
+			lang
+		)
+
 		return {
-			slug: product.translations[0]?.slug,
 			name: product.translations[0]?.title,
 			description: product.translations[0]?.description || null,
 			images,
+			breadcrumbs,
 			seo: product.seo || [],
 			category: product.category || null,
 			variants,
@@ -454,7 +482,106 @@ export class ProductService {
 		return store
 	}
 
-	private async validateStoreByCreateEdit(
+	private async searchProducts(
+		where: Prisma.ProductWhereInput,
+		storeId: string,
+		lang: string,
+		page = 1,
+		limit = 10,
+		sortBy: SortBy = 'name',
+		sortOrder: SortOrder = 'asc'
+	) {
+		const skip = (page - 1) * limit
+
+		const store = await this.validateStore(storeId, lang)
+
+		const currencyId = store.baseCurrencyId!
+
+		let orderBy: Prisma.ProductOrderByWithRelationInput
+
+		switch (sortBy) {
+			case 'createdAt':
+			case 'updatedAt':
+				orderBy = { [sortBy]: sortOrder }
+				break
+			case 'popularity':
+				orderBy = { orders: { _count: sortOrder } }
+				break
+			default:
+				orderBy = { order: 'asc' }
+		}
+
+		const products = await this.prisma.product.findMany({
+			where,
+			include: productCatalogInclude(lang, currencyId),
+			skip,
+			take: limit,
+			orderBy
+		})
+
+		if (sortBy === 'name') {
+			products.sort((a, b) =>
+				sortOrder === 'asc'
+					? a.translations[0].title.localeCompare(
+							b.translations[0].title
+						)
+					: b.translations[0].title.localeCompare(
+							a.translations[0].title
+						)
+			)
+		} else if (sortBy === 'price') {
+			products.sort((a, b) => {
+				const aMin = Math.min(
+					...a.productVariants.flatMap(v =>
+						v.prices.map(p => Number(p.amount))
+					)
+				)
+				const bMin = Math.min(
+					...b.productVariants.flatMap(v =>
+						v.prices.map(p => Number(p.amount))
+					)
+				)
+				return sortOrder === 'asc' ? aMin - bMin : bMin - aMin
+			})
+		}
+
+		products.forEach((product: ProductCatalogPayload) => {
+			this.sortProductAttribute(product)
+		})
+
+		const productsWithPromotions =
+			await this.getProductsWithPromotion(products)
+
+		const data = productsWithPromotions.map(product => {
+			const prices = product.productVariants
+				.flatMap(v => v.prices)
+				.map(p => Number(p.amount))
+
+			const minPrice = prices.length ? Math.min(...prices) : null
+
+			return {
+				name: product.translations[0].title,
+				variants: product.productVariants,
+				minPrice
+			}
+		})
+
+		const total = await this.prisma.product.count({
+			where: { storeId }
+		})
+
+		return {
+			data,
+			meta: {
+				total,
+				page,
+				limit,
+				pages: Math.ceil(total / limit)
+			}
+		}
+	}
+
+	async validateStoreByCreateEdit(
 		storeId: string,
 		userId: string,
 		lang: string
@@ -477,7 +604,7 @@ export class ProductService {
 		userId: string,
 		lang: string
 	) {
-		const product = await this.prisma.product.findFirst({
+		const product = await this.prisma.product.findUniqueOrThrow({
 			where: {
 				id: productId,
 				storeId,
@@ -637,10 +764,6 @@ export class ProductService {
 		translations: ProductTranslationDto[]
 	) {
 		if (!translations?.length) return
-		const slugs = await generateUniqueSlug(
-			translations.map(t => t.title),
-			this.prisma
-		)
 		for (let i = 0; i < translations.length; i++) {
 			const t = translations[i]
 			await this.prisma.productTranslation.upsert({
@@ -653,8 +776,7 @@ export class ProductService {
 					storeId,
 					language: t.language,
 					title: t.title,
-					description: t.description,
-					slug: slugs[i]
+					description: t.description
 				}
 			})
 		}
@@ -913,5 +1035,24 @@ export class ProductService {
 				}
 			})
 		}
+	}
+
+	private getSearchTermFilter(searchTerm: string) {
+		return searchTerm
+			? {
+					translations: {
+						some: {
+							title: {
+								contains: searchTerm,
+								mode: Prisma.QueryMode.insensitive
+							},
+							description: {
+								contains: searchTerm,
+								mode: Prisma.QueryMode.insensitive
+							}
+						}
+					}
+				}
+			: {}
 	}
 }

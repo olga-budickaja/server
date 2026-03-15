@@ -4,36 +4,67 @@ import { createSlug } from './slugify'
 
 export async function generateUniqueSlug(
 	titles: string[],
+	storeId: string,
 	prisma: PrismaService
 ): Promise<string[]> {
-	const slugs: string[] = []
+	const result: string[] = []
 
 	for (const title of titles) {
 		const baseSlug = createSlug(title)
-		let slug = baseSlug
-		let count = 1
 
-		while (true) {
-			const [cat, prod, store] = await Promise.all([
-				prisma.category.findFirst({
-					where: { translations: { some: { slug } } }
-				}),
-				prisma.product.findFirst({
-					where: { translations: { some: { slug } } }
-				}),
-				prisma.store.findFirst({
-					where: { translations: { some: { slug } } }
-				})
-			])
+		const [stores, categories, products, attributes] = await Promise.all([
+			prisma.storeTranslation.findMany({
+				where: {
+					storeId,
+					slug: { startsWith: baseSlug }
+				},
+				select: { slug: true }
+			}),
+			prisma.categoryTranslation.findMany({
+				where: {
+					storeId,
+					slug: { startsWith: baseSlug }
+				},
+				select: { slug: true }
+			}),
 
-			if (!cat && !prod && !store) break
+			prisma.productTranslation.findMany({
+				where: {
+					storeId,
+					slug: { startsWith: baseSlug }
+				},
+				select: { slug: true }
+			}),
 
-			slug = `${baseSlug}-${count}`
-			count++
+			prisma.attributeTranslation.findMany({
+				where: {
+					storeId,
+					slug: { startsWith: baseSlug }
+				},
+				select: { slug: true }
+			})
+		])
+
+		const allSlugs = [
+			...stores,
+			...categories,
+			...products,
+			...attributes
+		].map(s => s.slug)
+
+		if (!allSlugs.includes(baseSlug)) {
+			result.push(baseSlug)
+			continue
 		}
 
-		slugs.push(slug)
+		const numbers = allSlugs.map(slug => {
+			const match = slug.match(new RegExp(`^${baseSlug}-(\\d+)$`))
+			return match ? Number(match[1]) : 0
+		})
+
+		const next = Math.max(...numbers) + 1
+		result.push(`${baseSlug}-${next}`)
 	}
 
-	return slugs
+	return result
 }

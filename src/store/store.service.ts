@@ -7,7 +7,6 @@ import { PrismaService } from 'prisma.service'
 import { EnumUserRole } from 'src/generated/prisma/enums'
 import { MessagesService } from 'src/languages/messages/messages.service'
 import { MediaService } from 'src/media/media.service'
-import { generateUniqueSlug } from 'src/utils/generate-unique-slug'
 
 import { CreateStoreDto } from './dto/create-store.dto'
 import { RemoveStoreStaffDto } from './dto/remove-store-staff.dto'
@@ -158,11 +157,6 @@ export class StoreService {
 			throw new BadRequestException(message)
 		}
 
-		const slugs = await generateUniqueSlug(
-			dto.translations.map(t => t.title),
-			this.prisma
-		)
-
 		return this.prisma.store.create({
 			data: {
 				ownerId,
@@ -173,11 +167,10 @@ export class StoreService {
 				address: dto.address ?? '',
 				translations: dto.translations
 					? {
-							create: dto.translations.map((t, i) => ({
+							create: dto.translations.map(t => ({
 								language: t.language,
 								title: t.title,
-								description: t.description,
-								slug: slugs[i]
+								description: t.description
 							}))
 						}
 					: undefined
@@ -197,20 +190,11 @@ export class StoreService {
 		await this.getById(storeId, userId, lang)
 
 		const translationsData = dto.translations
-			? await Promise.all(
-					dto.translations.map(async t => {
-						const [slug] = await generateUniqueSlug(
-							[t.title],
-							this.prisma
-						)
-						return {
-							language: t.language,
-							title: t.title,
-							description: t.description,
-							slug
-						}
-					})
-				)
+			? dto.translations.map(t => ({
+					language: t.language,
+					title: t.title,
+					description: t.description
+				}))
 			: []
 
 		const updatedStore = await this.prisma.store.update({

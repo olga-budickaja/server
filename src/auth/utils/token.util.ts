@@ -33,7 +33,6 @@ export async function issueTokens(
 	const accessToken = jwt.sign(payload, { expiresIn: '1h' })
 	const refreshToken = jwt.sign(payload, { expiresIn: '7d' })
 
-	// Зберігаємо refreshToken у Redis
 	await redisService.set(
 		`refresh:${userId}:${refreshToken}`,
 		'valid',

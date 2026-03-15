@@ -43,7 +43,8 @@ export class StoreController {
 	@Get(':storeId')
 	async getById(
 		@Param('storeId') storeId: string,
-		@CurrentUser('id') userId: string,
+		@CurrentUser('id')
+		userId: string,
 		@Lang() lang: string
 	) {
 		return this.storeService.getById(storeId, userId, lang)

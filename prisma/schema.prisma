@@ -47,6 +47,7 @@ model Token {
 model Store {
   id             String             @id @default(cuid())
   name           String             @unique
+  domain         String?            @unique
   supportEmail   String             @map("support_email")
   contactEmail   String             @map("contact_email")
   address        String?
@@ -122,10 +123,8 @@ model StoreTranslation {
   title       String
   description String?
   store       Store        @relation(fields: [storeId], references: [id], onDelete: Cascade)
-  slug        String
 
   @@unique([storeId, language])
-  @@unique([storeId, slug])
   @@map("store_translations")
 }
 
@@ -167,15 +166,15 @@ model StoreStaff {
 }
 
 model Product {
-  id         String   @id @default(cuid())
-  storeId    String?  @map("store_id")
-  categoryId String?  @map("category_id")
-  order      Int?
-  isActive   Boolean  @default(true)
-  isFeatured Boolean  @default(false)
-  createdAt  DateTime @default(now()) @map("created_at")
-  updatedAt  DateTime @updatedAt() @map("updated_at")
-  basePrice  Decimal? @db.Decimal(10,2) @map("base_price")
+  id                   String               @id @default(cuid())
+  storeId              String?              @map("store_id")
+  categoryId           String?              @map("category_id")
+  order                Int?
+  isActive             Boolean              @default(true)
+  isFeatured           Boolean              @default(false)
+  createdAt            DateTime             @default(now()) @map("created_at")
+  updatedAt            DateTime             @updatedAt() @map("updated_at")
+  basePrice            Decimal?             @map("base_price") @db.Decimal(10, 2)
   orders               OrderItem[]
   translations         ProductTranslation[]
   category             Category?            @relation(fields: [categoryId], references: [id], onDelete: Cascade)
@@ -196,6 +195,40 @@ model Product {
   productGroupId  String?            @map("product_group_id")
 
   @@map("products")
+}
+
+model Slug {
+  id String @id @default(cuid())
+
+  storeId  String
+  slug     String
+  language EnumLanguage
+
+  entityType SlugEntityType
+  entityId   String
+
+  isPrimary Boolean @default(true)
+
+  createdAt DateTime @default(now())
+
+  @@unique([storeId, slug])
+}
+
+model SlugCache {
+  id String @id @default(cuid())
+
+  storeId  String
+  language EnumLanguage
+  slug     String
+
+  entityType SlugEntityType
+  entityId   String
+
+  createdAt DateTime  @default(now())
+  category  Category? @relation("CategorySlug", fields: [entityId], references: [id])
+
+  @@unique([storeId, slug])
+  @@index([storeId, entityType, entityId, language])
 }
 
 model Attribute {
@@ -245,7 +278,6 @@ model AttributeTranslation {
   language    EnumLanguage
 
   name String
-  slug String
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt() @map("updated_at")
@@ -253,7 +285,6 @@ model AttributeTranslation {
   attribute Attribute @relation(fields: [attributeId], references: [id], onDelete: Cascade)
 
   @@unique([attributeId, language])
-  @@unique([storeId, slug])
   @@map("attribute_translations")
 }
 
@@ -336,11 +367,11 @@ model Currency {
 }
 
 model ProductVariant {
-  id        String @id @default(cuid())
-  productId String
-  sku   String? @unique
-  stock Int     @default(0)
-  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  id         String                    @id @default(cuid())
+  productId  String                    @map("product_id")
+  sku        String?                   @unique
+  stock      Int                       @default(0)
+  product    Product                   @relation(fields: [productId], references: [id], onDelete: Cascade)
   createdAt  DateTime                  @default(now()) @map("created_at")
   updatedAt  DateTime                  @updatedAt() @map("updated_at")
   attributes ProductVariantAttribute[]
@@ -350,9 +381,9 @@ model ProductVariant {
 }
 
 model ProductVariantAttribute {
-  id String @id @default(cuid())
-  productVariantId String @map("product_variant_id")
-  attributeValueId String @map("attribute_value_id")
+  id                 String            @id @default(cuid())
+  productVariantId   String            @map("product_variant_id")
+  attributeValueId   String            @map("attribute_value_id")
   variant            ProductVariant    @relation(fields: [productVariantId], references: [id], onDelete: Cascade)
   attributeValue     AttributeValue    @relation(fields: [attributeValueId], references: [id], onDelete: Cascade)
   productAttribute   ProductAttribute? @relation(fields: [productAttributeId], references: [id])
@@ -363,22 +394,61 @@ model ProductVariantAttribute {
 }
 
 model Promotion {
-  id          String               @id @default(cuid())
-  name        String
-  description String?
-  type        PromotionType
-  priority    Int                  @default(0)
-  isActive    Boolean              @default(true) @map("is_active")
-  stackable   Boolean              @default(true)
-  startsAt    DateTime             @map("starts_at")
-  endsAt      DateTime?            @map("ends_at")
-  conditions  PromotionCondition[]
-  actions     PromotionAction[]
-  targets     PromotionTarget[]
-  createdAt   DateTime             @default(now()) @map("created_at")
-  updatedAt   DateTime             @updatedAt() @map("updated_at")
+  id           String                 @id @default(cuid())
+  storeId      String?                @map("store_id")
+  type         PromotionType
+  priority     Int                    @default(0)
+  isActive     Boolean                @default(true) @map("is_active")
+  stackable    Boolean                @default(true)
+  startsAt     DateTime               @map("starts_at")
+  endsAt       DateTime?              @map("ends_at")
+  conditions   PromotionCondition[]
+  actions      PromotionAction[]
+  targets      PromotionTarget[]
+  createdAt    DateTime               @default(now()) @map("created_at")
+  updatedAt    DateTime               @updatedAt() @map("updated_at")
+  translations PromotionTranslation[]
 
   @@map("promotions")
+}
+
+model PromotionTranslation {
+  id          String       @id @default(cuid())
+  promotionId String       @map("object_id")
+  storeId     String       @map("store_id")
+  language    EnumLanguage
+  title       String
+  description String?
+  promotion   Promotion    @relation(fields: [promotionId], references: [id], onDelete: Cascade)
+  createdAt   DateTime     @default(now()) @map("created_at")
+  updatedAt   DateTime     @updatedAt() @map("updated_at")
+
+  @@unique([promotionId, language])
+  @@map("ptomotion_translations")
+}
+
+model PromotionSeo {
+  id          String       @id @default(uuid())
+  language    EnumLanguage
+  promotionId String       @map("object_id")
+
+  metaTitle       String? @db.VarChar(255)
+  metaDescription String? @db.VarChar(500)
+  keywords        String? @db.VarChar(500)
+
+  ogTitle       String? @db.VarChar(255)
+  ogDescription String? @db.VarChar(500)
+  ogImage       String? @db.VarChar(500)
+
+  canonical String? @db.VarChar(500)
+  robots    String? @db.VarChar(100)
+
+  jsonLd Json?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt()
+
+  @@map("promotion_seo")
 }
 
 model PromotionCondition {
@@ -398,6 +468,7 @@ model PromotionTarget {
   id          String              @id @default(cuid())
   promotionId String              @map("promotion_id")
   type        PromotionTargetType
+  role        PromotionTargetRole
   entityId    String              @map("entity_id")
   promotion   Promotion           @relation(fields: [promotionId], references: [id], onDelete: Cascade)
   createdAt   DateTime            @default(now()) @map("created_at")
@@ -411,7 +482,7 @@ model PromotionAction {
   id          String     @id @default(cuid())
   promotionId String     @map("promotion_id")
   type        ActionType
-  value       Float?
+  value       Json?
   promotion   Promotion  @relation(fields: [promotionId], references: [id], onDelete: Cascade)
   createdAt   DateTime   @default(now()) @map("created_at")
   updatedAt   DateTime   @updatedAt() @map("updated_at")
@@ -476,14 +547,12 @@ model ProductTranslation {
   storeId     String       @map("store_id")
   language    EnumLanguage
   title       String
-  slug        String
   description String?
   createdAt   DateTime     @default(now()) @map("created_at")
   updatedAt   DateTime     @updatedAt() @map("updated_at")
   product     Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
 
   @@unique([productId, language])
-  @@unique([storeId, slug])
   @@map("product_translations")
 }
 
@@ -585,6 +654,7 @@ model Category {
   products     Product[]
   seo          CategorySeo[]
   attributes   CategoryAttribute[]
+  slugCache    SlugCache[]           @relation("CategorySlug")
 
   @@map("categories")
 }
@@ -596,13 +666,11 @@ model CategoryTranslation {
   language    EnumLanguage
   title       String
   description String?
-  slug        String
   createdAt   DateTime     @default(now()) @map("created_at")
   updatedAt   DateTime     @updatedAt() @map("updated_at")
   category    Category     @relation(fields: [categoryId], references: [id], onDelete: Cascade)
 
   @@unique([categoryId, language])
-  @@unique([storeId, slug])
   @@map("category_translations")
 }
 
@@ -701,6 +769,17 @@ enum TokenType {
   CHANGE_PASSWORD
 }
 
+enum SlugEntityType {
+  STORE
+  PRODUCT
+  CATEGORY
+  ATTRIBUTE
+  PAGE
+  PROMOTION
+  BRAND
+  BLOG_POST
+}
+
 enum AttributeType {
   TEXT
   NUMBER
@@ -779,6 +858,7 @@ enum ActionType {
 enum ObjectType {
   STORE
   PRODUCT
+  PROMOTION
   BUNDLE
   CATEGORY
   COLOR
@@ -811,6 +891,11 @@ enum VideoType {
 enum PromotionType {
   PERCENT
   FIXED
+}
+
+enum PromotionTargetRole {
+  TRIGGER
+  REWARD
 }
 
 enum RelatedType {

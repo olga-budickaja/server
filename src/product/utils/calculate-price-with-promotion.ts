@@ -13,11 +13,13 @@ export function calculatePriceWithPromotions(
 		const action = promo.actions[0]
 		if (!action) return max
 
+		const val = typeof action.value === 'number' ? action.value : 0
+
 		if (promo.type === PromotionType.PERCENT) {
-			value = (basePrice * (action.value ?? 0)) / 100
+			value = (basePrice * val) / 100
 		}
 		if (promo.type === PromotionType.FIXED) {
-			value = action.value ?? 0
+			value = val
 		}
 		return Math.max(max, value)
 	}, 0)

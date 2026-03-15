@@ -28,6 +28,9 @@ import { StoreSeoModule } from './seo/store-seo/store-seo.module'
 import { StatisticsModule } from './statistics/statistics.module'
 import { StoreModule } from './store/store.module'
 import { UserModule } from './user/user.module'
+import { PromotionEngineModule } from './product/product-promotion/promotion-engine/promotion-engine.module';
+import { CartModule } from './order/cart/cart.module';
+import { SlugModule } from './slug/slug.module';
 
 @Module({
 	imports: [
@@ -58,7 +61,10 @@ import { UserModule } from './user/user.module'
 		CronModule,
 		ProductPromotionModule,
 		ProductGroupModule,
-		AttributeModule
+		AttributeModule,
+		PromotionEngineModule,
+		CartModule,
+		SlugModule
 	]
 })
 export class AppModule {}

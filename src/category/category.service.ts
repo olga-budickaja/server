@@ -15,10 +15,7 @@ import { MessagesService } from 'src/languages/messages/messages.service'
 import { mapLanguage } from 'src/languages/utils/map-language.util'
 import { MediaService } from 'src/media/media.service'
 import { ProductService } from 'src/product/product.service'
-import { buildBreadcrumbs } from 'src/utils/build-breadcrumbs.util'
-import { generateUniqueSlug } from 'src/utils/generate-unique-slug'
 
-import { BreadcrumbItem } from '../types/breadcrumb.type'
 import { CreateCategoryDto, UpdateCategoryDto } from './dto/create-category.dto'
 import { ReorderCategoryDto } from './dto/reorder-category.dto'
 import { CategoryWithTranslations } from './types/category-with-translations.type'
@@ -101,34 +98,11 @@ export class CategoryService {
 		return this.buildTree(filteredCategories)
 	}
 
-	async getCategoryWithBreadcrumbs(
-		categoryId: string,
-		storeId: string,
-		lang: string
-	): Promise<BreadcrumbItem[]> {
-		const categories = await this.prisma.category.findMany({
-			where: {
-				storeId,
-				translations: { some: { language: mapLanguage(lang) } }
-			},
-			include: { translations: true }
-		})
-
-		const map = new Map(categories.map(c => [c.id, c]))
-		const current = map.get(categoryId)
-
-		if (!current) {
-			throw new NotFoundException(
-				this.messageService.notFound('category', lang)
-			)
-		}
-
-		return buildBreadcrumbs(current, lang)
-	}
-	async getById(categoryId: string, lang: string = 'en') {
+	async getById(storeId: string, categoryId: string, lang: string = 'en') {
 		const category = await this.prisma.category.findUnique({
 			where: {
-				id: categoryId
+				id: categoryId,
+				storeId
 			},
 			include: {
 				seo: true,
@@ -172,8 +146,12 @@ export class CategoryService {
 		return { ...category, medias }
 	}
 
-	async getByIdForFrontend(categoryId: string, lang: string) {
-		const category = await this.getById(categoryId, lang)
+	async getByIdForFrontend(
+		storeId: string,
+		categoryId: string,
+		lang: string
+	) {
+		const category = await this.getById(storeId, categoryId, lang)
 
 		if (!category) {
 			throw new NotFoundException(
@@ -211,24 +189,18 @@ export class CategoryService {
 			}
 		}
 
-		const slugs = await generateUniqueSlug(
-			dto.translations.map(t => t.title),
-			this.prisma
-		)
-
-		return this.prisma.category.create({
+		const category = await this.prisma.category.create({
 			data: {
 				storeId,
 				order: dto.order ? dto.order : 1,
 
 				translations: dto.translations
 					? {
-							create: dto.translations.map((t, i) => ({
+							create: dto.translations.map(t => ({
 								storeId,
 								language: t.language,
 								title: t.title,
-								description: t.description,
-								slug: slugs[i]
+								description: t.description
 							}))
 						}
 					: undefined,
@@ -249,6 +221,8 @@ export class CategoryService {
 				attributes: true
 			}
 		})
+
+		return category
 	}
 
 	async update(
@@ -430,19 +404,13 @@ export class CategoryService {
 	) {
 		if (!translations || translations.length === 0) return []
 
-		const translationsData = await Promise.all(
-			translations.map(async t => {
-				const [slug] = await generateUniqueSlug([t.title], this.prisma)
-				return {
-					storeId,
-					language: t.language,
-					title: t.title,
-					description: t.description,
-					slug,
-					categoryId
-				}
-			})
-		)
+		const translationsData = translations.map(t => ({
+			storeId,
+			language: t.language,
+			title: t.title,
+			description: t.description,
+			categoryId
+		}))
 
 		await this.prisma.categoryTranslation.deleteMany({
 			where: { categoryId }

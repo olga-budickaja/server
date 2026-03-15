@@ -8,120 +8,140 @@ import {
 	Patch,
 	Post,
 	Put,
+	Req,
+	UseInterceptors,
 	UsePipes,
 	ValidationPipe
 } from '@nestjs/common'
 import { Auth } from 'src/auth/decorators/auth.decorator'
 import { Roles } from 'src/auth/decorators/role.decorstor'
+import { SlugEntityType } from 'src/generated/prisma/enums'
 import { Lang } from 'src/languages/decorators/lang.decorator'
+import { CreateSlugs } from 'src/slug/decorators/create-slug.decorator'
+import { SlugEntity } from 'src/slug/decorators/slug-entity.decorator'
+import { SlugInterceptor } from 'src/slug/interceptors/slug.interceptor'
+import type { StoreRequest } from 'src/store/types/request-store.type'
 
 import { CategoryService } from './category.service'
 import { CreateCategoryDto, UpdateCategoryDto } from './dto/create-category.dto'
 import { ReorderCategoryDto } from './dto/reorder-category.dto'
 
-@Controller('categories')
+@Controller(':storeSlug/categories')
 export class CategoryController {
 	constructor(private readonly categoryService: CategoryService) {}
 
 	@Auth()
 	@Roles('ADMIN', 'CONTENT_MANAGER')
-	@Get(':storeId')
+	@Get('all')
 	async getAllCategoriesForAdmin(
-		@Param('storeId') storeId: string,
+		@Req() req: StoreRequest,
 		@Lang() lang: string
 	) {
 		return await this.categoryService.getAllCategoriesForAdmin(
-			storeId,
+			req.storeId,
 			lang
 		)
 	}
 
-	@Get('all/:storeId')
+	@Get()
 	async getAllCategoriesForFrontend(
-		@Param('storeId') storeId: string,
+		@Req() req: StoreRequest,
 		@Lang() lang: string
 	) {
 		return await this.categoryService.getAllCategoriesForFrontend(
-			storeId,
-			lang
-		)
-	}
-
-	@Get(':storeId/:categoryId')
-	async getCategoryWithBreadcrumbs(
-		@Param('storeId') storeId: string,
-		@Param('categoryId') categoryId: string,
-		@Lang() lang: string
-	) {
-		return await this.categoryService.getCategoryWithBreadcrumbs(
-			categoryId,
-			storeId,
+			req.storeId,
 			lang
 		)
 	}
 
 	@Auth()
-	@Get(':categoryId')
+	@Get('by-id/:categorySlug')
+	@Roles('ADMIN', 'CONTENT_MANAGER')
 	async getById(
-		@Param('categoryId') categoryId: string,
+		@SlugEntity({
+			entityType: SlugEntityType.CATEGORY,
+			param: 'categorySlug'
+		})
+		categoryId: string,
 		@Lang() lang: string
 	) {
 		return this.categoryService.getById(categoryId, lang)
 	}
 
 	@Auth()
-	@Get(':categoryId')
+	@Get(':categorySlug')
 	async getByIdForFrontend(
-		@Param('categoryId') categoryId: string,
+		@Req() req: StoreRequest,
+		@SlugEntity({
+			entityType: SlugEntityType.CATEGORY,
+			param: 'categorySlug'
+		})
+		categoryId: string,
 		@Lang() lang: string
 	) {
-		return this.categoryService.getByIdForFrontend(categoryId, lang)
+		return this.categoryService.getByIdForFrontend(
+			req.storeId,
+			categoryId,
+			lang
+		)
 	}
 
 	@UsePipes(new ValidationPipe({ transform: true }))
 	@HttpCode(201)
 	@Auth()
 	@Roles('ADMIN', 'CONTENT_MANAGER')
-	@Post(':storeId')
+	@Post()
+	@UseInterceptors(SlugInterceptor)
+	@CreateSlugs({ entityType: SlugEntityType.CATEGORY })
 	async create(
-		@Param('storeId') storeId: string,
+		@Req() req: StoreRequest,
 		@Body() dto: CreateCategoryDto,
 		@Lang() lang: string
 	) {
-		return this.categoryService.create(storeId, dto, lang)
+		return this.categoryService.create(req.storeId, dto, lang)
 	}
 
 	@UsePipes(new ValidationPipe({ transform: true }))
 	@HttpCode(201)
 	@Auth()
-	@Put(':storeId/:categoryId')
+	@Put(':categorySlug')
+	@UseInterceptors(SlugInterceptor)
+	@CreateSlugs({ entityType: SlugEntityType.CATEGORY })
 	async update(
-		@Param('storeId') storeId: string,
-		@Param('categoryId') categoryId: string,
+		@Req() req: StoreRequest,
+		@SlugEntity({
+			entityType: SlugEntityType.CATEGORY,
+			param: 'categorySlug'
+		})
+		categoryId: string,
 		@Body() dto: UpdateCategoryDto,
 		@Lang() lang: string
 	) {
-		return this.categoryService.update(storeId, categoryId, dto, lang)
+		return this.categoryService.update(req.storeId, categoryId, dto, lang)
 	}
 
 	@Auth()
 	@Roles('ADMIN', 'CONTENT_MANAGER')
-	@Patch(':storeId/:parentId')
+	@Patch(':parentId')
 	async reorder(
 		@Body() dto: ReorderCategoryDto,
-		@Param('storeId') storeId: string,
+		@Req() req: StoreRequest,
 		@Param('parentId') parentId: string,
 		@Lang() lang: string
 	) {
-		return this.categoryService.reorder(storeId, parentId, dto, lang)
+		return this.categoryService.reorder(req.storeId, parentId, dto, lang)
 	}
 
 	@HttpCode(204)
 	@Auth()
 	@Roles('ADMIN', 'CONTENT_MANAGER')
-	@Delete(':categoryId')
+	@Delete(':categorySlug')
 	async delete(
-		@Param('categoryId') categoryId: string,
+		@SlugEntity({
+			entityType: SlugEntityType.CATEGORY,
+			param: 'categorySlug'
+		})
+		categoryId: string,
 		@Lang() lang: string
 	) {
 		return this.categoryService.delete(categoryId, lang)
