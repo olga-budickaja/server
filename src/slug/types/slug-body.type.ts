@@ -6,6 +6,6 @@ export type SlugTranslationInput = {
 }
 
 export type SlugRequestBody = {
-	storeId?: string
+	storeSlug?: string
 	translations?: SlugTranslationInput[]
 }

@@ -5,10 +5,10 @@ import {
 } from '@nestjs/common'
 import { JwtService } from '@nestjs/jwt'
 import { Request } from 'express'
-import { PrismaService } from 'prisma.service'
 import { EnumLanguage, TokenType } from 'src/generated/prisma/enums'
 import { MessagesService } from 'src/languages/messages/messages.service'
 import { MailService } from 'src/libs/mail/mail.service'
+import { PrismaService } from 'src/libs/prisma/prisma.service'
 import { RedisService } from 'src/libs/redis/redis.service'
 
 import { generateToken } from '../utils/generate-token.util'

@@ -3,9 +3,10 @@ import {
 	Injectable,
 	NotFoundException
 } from '@nestjs/common'
-import { PrismaService } from 'prisma.service'
+import { Prisma } from 'src/generated/prisma/client'
 import { EnumUserRole } from 'src/generated/prisma/enums'
 import { MessagesService } from 'src/languages/messages/messages.service'
+import { PrismaService } from 'src/libs/prisma/prisma.service'
 import { MediaService } from 'src/media/media.service'
 
 import { CreateStoreDto } from './dto/create-store.dto'
@@ -64,9 +65,26 @@ export class StoreService {
 			}
 		}
 
+		const slugs = await this.prisma.slugCache.findMany({
+			where: {
+				entityType: 'STORE',
+				entityId: { in: storeIds }
+			}
+		})
+
+		const slugMap = new Map<string, typeof slugs>()
+
+		for (const slug of slugs) {
+			if (!slugMap.has(slug.entityId)) {
+				slugMap.set(slug.entityId, [])
+			}
+			slugMap.get(slug.entityId)!.push(slug)
+		}
+
 		const storesWithPreview = stores.map(store => ({
 			...store,
-			preview: previewMap.get(store.id) ?? null
+			preview: previewMap.get(store.id) ?? null,
+			slugs: slugMap.get(store.id) ?? []
 		}))
 
 		const total = await this.prisma.store.count({
@@ -91,6 +109,17 @@ export class StoreService {
 	}
 
 	async getById(storeId: string, userId?: string, lang: string = 'en') {
+		const orConditions: Prisma.StoreWhereInput[] = [
+			{ staffs: { some: { user: { role: 'ADMIN' } } } }
+		]
+
+		if (userId) {
+			orConditions.push(
+				{ ownerId: userId },
+				{ staffs: { some: { userId } } }
+			)
+		}
+
 		const store = await this.prisma.store.findFirst({
 			where: {
 				id: storeId,
@@ -132,7 +161,18 @@ export class StoreService {
 			}
 		})
 
-		return { ...store, medias }
+		const slugs = await this.prisma.slugCache.findMany({
+			where: {
+				entityType: 'STORE',
+				entityId: storeId
+			},
+			select: {
+				language: true,
+				slug: true
+			}
+		})
+
+		return { ...store, medias, slugs }
 	}
 
 	async create(dto: CreateStoreDto, ownerId: string, lang: string = 'en') {
@@ -265,5 +305,39 @@ export class StoreService {
 		return this.prisma.store.delete({
 			where: { id: storeId, ownerId }
 		})
+	}
+
+	async validateStore(storeId: string, lang: string) {
+		const store = await this.prisma.store.findUnique({
+			where: { id: storeId },
+			include: {
+				staffs: true
+			}
+		})
+
+		if (!store) {
+			throw new NotFoundException(
+				this.messageService.notFound('store', lang)
+			)
+		}
+
+		return store
+	}
+
+	async validateStoreByCreateEdit(
+		storeId: string,
+		userId: string,
+		lang: string
+	) {
+		const store = await this.validateStore(storeId, lang)
+
+		const isOwner = store.ownerId === userId
+		const isStaff = store.staffs.some(staff => staff.userId === userId)
+
+		if (!isOwner && !isStaff) {
+			throw new NotFoundException(
+				this.messageService.notFound('store', lang)
+			)
+		}
 	}
 }

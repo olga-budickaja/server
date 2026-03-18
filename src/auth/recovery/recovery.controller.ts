@@ -2,19 +2,20 @@ import {
 	BadRequestException,
 	Body,
 	Controller,
-	Param,
 	Post,
+	Req,
 	UsePipes,
 	ValidationPipe
 } from '@nestjs/common'
 import { Lang } from 'src/languages/decorators/lang.decorator'
+import type { StoreRequest } from 'src/store/types/request-store.type'
 
 import { Auth } from '../decorators/auth.decorator'
 import { NewPasswordDto } from './dto/new-password.dto'
 import { ResetPasswordDto } from './dto/reset-password.dto'
 import { RecoveryService } from './recovery.service'
 
-@Controller('recovery')
+@Controller(':storeSlug/recovery')
 export class RecoveryController {
 	constructor(private readonly recoveryService: RecoveryService) {}
 
@@ -43,12 +44,12 @@ export class RecoveryController {
 	}
 
 	@Auth()
-	@Post(':storeId/reset')
+	@Post('reset')
 	async resetPassword(
 		@Lang() lang: string,
-		@Param('storeId') storeId: string,
+		@Req() req: StoreRequest,
 		@Body() dto: ResetPasswordDto
 	) {
-		return this.recoveryService.resetPassword(storeId, dto, lang)
+		return this.recoveryService.resetPassword(req.storeId, dto, lang)
 	}
 }

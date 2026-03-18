@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common'
-import { PrismaService } from 'prisma.service'
 import type {
 	Promotion,
 	PromotionAction,
 	PromotionCondition
 } from 'src/generated/prisma/client'
+import { PrismaService } from 'src/libs/prisma/prisma.service'
 import { Cart, CartWithDiscounts } from 'src/order/types/cart.type'
 
 import {

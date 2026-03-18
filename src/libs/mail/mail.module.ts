@@ -1,7 +1,6 @@
 import { MailerModule } from '@nestjs-modules/mailer'
 import { Global, Module } from '@nestjs/common'
 import { ConfigModule, ConfigService } from '@nestjs/config'
-import { PrismaService } from 'prisma.service'
 import { getMailerConfig } from 'src/core/config/mailer.confih'
 
 import { MailService } from './mail.service'
@@ -15,7 +14,7 @@ import { MailService } from './mail.service'
 			inject: [ConfigService]
 		})
 	],
-	providers: [MailService, PrismaService],
+	providers: [MailService],
 	exports: [MailService]
 })
 export class MailModule {}

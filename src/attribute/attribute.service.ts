@@ -3,14 +3,15 @@ import {
 	Injectable,
 	NotFoundException
 } from '@nestjs/common'
-import { PrismaService } from 'prisma.service'
-import { Prisma } from 'src/generated/prisma/client'
 import { MessagesService } from 'src/languages/messages/messages.service'
+import { PrismaService } from 'src/libs/prisma/prisma.service'
+import { SlugService } from 'src/slug/slug.service'
 
 import {
 	CreateAttributeDto,
 	UpdateAttributeDto
 } from './dto/create-attribute.dto'
+import { DeleteValuesDto } from './dto/delete-values.dto'
 import { ReorderAttributeDto } from './dto/reorder-attribute.dto'
 import {
 	AttributeValueWithTranslations,
@@ -21,7 +22,8 @@ import {
 export class AttributeService {
 	constructor(
 		private readonly prisma: PrismaService,
-		private readonly messageService: MessagesService
+		private readonly messageService: MessagesService,
+		private readonly slugService: SlugService
 	) {}
 
 	async getAllAttributesForAdmin(
@@ -155,6 +157,7 @@ export class AttributeService {
 		lang: string = 'en'
 	) {
 		await this.validateStore(storeId, lang)
+
 		const attribute = await this.validateAttribute(
 			storeId,
 			attributeId,
@@ -168,7 +171,6 @@ export class AttributeService {
 			},
 			update: { name: t.name },
 			create: {
-				attributeId,
 				storeId,
 				language: t.language,
 				name: t.name
@@ -180,69 +182,65 @@ export class AttributeService {
 		const dtoValues: CreateAttributeValueDtoWithTranslations[] =
 			dto.values ?? []
 
-		const valueUpsertsForExisting = dtoValues
-			.map(v => {
-				const existingValue = attributeValues.find(
-					val =>
-						val.value === v.value &&
-						(!v.translations ||
-							v.translations.every(dtoTrans =>
-								val.translations.some(
-									dbTrans =>
-										dbTrans.language ===
-											dtoTrans.language &&
-										dbTrans.label === dtoTrans.label
-								)
-							))
+		const normalize = (v: string) => v.trim().toLowerCase()
+
+		const seen = new Set<string>()
+		for (const v of dtoValues) {
+			const key = normalize(v.value)
+			if (seen.has(key)) {
+				throw new BadRequestException(
+					`Duplicate value in request: ${v.value}`
 				)
-				if (!existingValue) return null
+			}
+			seen.add(key)
+		}
 
-				const translationsUpsert = v.translations?.map(t => ({
-					where: {
-						attributeValueId_language: {
-							attributeValueId: existingValue.id,
-							language: t.language
-						}
-					},
-					update: { label: t.label },
-					create: { language: t.language, label: t.label }
-				}))
+		const existingMap = new Map(
+			attributeValues.map(v => [normalize(v.value), v])
+		)
 
-				return {
-					where: { id: existingValue.id },
-					update: {
-						value: v.value,
+		const dtoKeys = new Set(dtoValues.map(v => normalize(v.value)))
+
+		const valuesToDelete = attributeValues.filter(
+			v => !dtoKeys.has(normalize(v.value))
+		)
+
+		const updatePromises = dtoValues
+			.filter(v => existingMap.has(normalize(v.value)))
+			.map(v => {
+				const existing = existingMap.get(normalize(v.value))!
+
+				return this.prisma.attributeValue.update({
+					where: { id: existing.id },
+					data: {
 						order: v.order ?? 1,
-						translations: translationsUpsert
-							? { upsert: translationsUpsert }
+						translations: v.translations
+							? {
+									upsert: v.translations.map(t => ({
+										where: {
+											attributeValueId_language: {
+												attributeValueId: existing.id,
+												language: t.language
+											}
+										},
+										update: { label: t.label },
+										create: {
+											language: t.language,
+											label: t.label
+										}
+									}))
+								}
 							: undefined
 					}
-				}
+				})
 			})
-			.filter(
-				Boolean
-			) as Prisma.AttributeValueUpsertWithWhereUniqueWithoutAttributeInput[]
 
-		const valueCreatesForNew = dtoValues
-			.filter(
-				v =>
-					!attributeValues.some(
-						val =>
-							val.value === v.value &&
-							(!v.translations ||
-								v.translations.every(dtoTrans =>
-									val.translations.some(
-										dbTrans =>
-											dbTrans.language ===
-												dtoTrans.language &&
-											dbTrans.label === dtoTrans.label
-									)
-								))
-					)
-			)
+		const valuesToCreate = dtoValues
+			.filter(v => !existingMap.has(normalize(v.value)))
 			.map(v => ({
-				value: v.value,
+				value: normalize(v.value),
 				order: v.order ?? 1,
+				attributeId,
 				translations: v.translations
 					? {
 							create: v.translations.map(t => ({
@@ -252,30 +250,136 @@ export class AttributeService {
 						}
 					: undefined
 			}))
+		// const valueUpsertsForExisting = dtoValues
+		// 	.map(v => {
+		// 		const existingValue = attributeValues.find(
+		// 			val => val.value === v.value
+		// 		)
+		// 		if (!existingValue) return null
 
-		return this.prisma.attribute.update({
-			where: { id: attributeId },
-			data: {
-				type: dto.type ?? attribute.type,
-				isFilterable: dto.isFilterable ?? attribute.isFilterable,
-				isRequired: dto.isRequired ?? attribute.isRequired,
+		// 		const translationsUpsert = v.translations?.map(t => ({
+		// 			where: {
+		// 				attributeValueId_language: {
+		// 					attributeValueId: existingValue.id,
+		// 					language: t.language
+		// 				}
+		// 			},
+		// 			update: { label: t.label },
+		// 			create: { language: t.language, label: t.label }
+		// 		}))
 
-				translations: translationUpserts
-					? { upsert: translationUpserts }
-					: undefined,
-				values: {
-					upsert: valueUpsertsForExisting.length
-						? valueUpsertsForExisting
-						: undefined,
-					create: valueCreatesForNew.length
-						? valueCreatesForNew
-						: undefined
-				}
-			},
-			include: {
-				translations: true,
-				values: { include: { translations: true } }
+		// 		return {
+		// 			where: { id: existingValue.id },
+		// 			update: {
+		// 				value: v.value,
+		// 				order: v.order ?? 1,
+		// 				translations: translationsUpsert
+		// 					? { upsert: translationsUpsert }
+		// 					: undefined
+		// 			},
+		// 			create: {
+		// 				value: v.value,
+		// 				order: v.order ?? 1,
+		// 				translations: v.translations
+		// 					? {
+		// 							create: v.translations.map(t => ({
+		// 								language: t.language,
+		// 								label: t.label
+		// 							}))
+		// 						}
+		// 					: undefined
+		// 			}
+		// 		}
+		// 	})
+		// 	.filter(
+		// 		Boolean
+		// 	) as Prisma.AttributeValueUpsertWithWhereUniqueWithoutAttributeInput[]
+
+		// const valueCreatesForNew = dtoValues
+		// 	.filter(
+		// 		v =>
+		// 			!attributeValues.some(
+		// 				val =>
+		// 					val.value === v.value &&
+		// 					(!v.translations ||
+		// 						v.translations.every(dtoTrans =>
+		// 							val.translations.some(
+		// 								dbTrans =>
+		// 									dbTrans.language ===
+		// 										dtoTrans.language &&
+		// 									dbTrans.label === dtoTrans.label
+		// 							)
+		// 						))
+		// 			)
+		// 	)
+		// 	.map(v => ({
+		// 		value: v.value,
+		// 		order: v.order ?? 1,
+		// 		translations: v.translations
+		// 			? {
+		// 					create: v.translations.map(t => ({
+		// 						language: t.language,
+		// 						label: t.label
+		// 					}))
+		// 				}
+		// 			: undefined
+		// 	}))
+
+		// const valuesData: {
+		// 	upsert?: Prisma.AttributeValueUpsertWithWhereUniqueWithoutAttributeInput[]
+		// 	create?: Prisma.AttributeValueCreateWithoutAttributeInput[]
+		// } = {}
+
+		// if (valueUpsertsForExisting.length) {
+		// 	valuesData.upsert = valueUpsertsForExisting
+		// }
+
+		// if (valueCreatesForNew.length) {
+		// 	valuesData.create = valueCreatesForNew
+		// }
+
+		// const data: Prisma.AttributeUpdateInput = {
+		// 	type: dto.type ?? attribute.type,
+		// 	isFilterable: dto.isFilterable ?? attribute.isFilterable,
+		// 	isRequired: dto.isRequired ?? attribute.isRequired,
+		// 	...(translationUpserts?.length && {
+		// 		translations: { upsert: translationUpserts }
+		// 	}),
+		// 	...(Object.keys(valuesData).length && { values: valuesData })
+		// }
+		return await this.prisma.$transaction(async prisma => {
+			if (valuesToDelete.length) {
+				await prisma.attributeValue.deleteMany({
+					where: {
+						id: { in: valuesToDelete.map(v => v.id) }
+					}
+				})
 			}
+
+			const updatedAttribute = await prisma.attribute.update({
+				where: { id: attributeId },
+				data: {
+					type: dto.type ?? attribute.type,
+					isFilterable: dto.isFilterable ?? attribute.isFilterable,
+					isRequired: dto.isRequired ?? attribute.isRequired,
+					...(translationUpserts?.length && {
+						translations: { upsert: translationUpserts }
+					}),
+					...(valuesToCreate.length && {
+						values: { create: valuesToCreate }
+					})
+				},
+				include: {
+					translations: true,
+					values: { include: { translations: true } }
+				}
+			})
+
+			if (updatePromises.length) {
+				await Promise.all(updatePromises)
+			}
+
+			return updatedAttribute
 		})
 	}
 
@@ -324,8 +428,46 @@ export class AttributeService {
 	) {
 		await this.validateStore(storeId, lang)
 		await this.validateAttribute(storeId, attributeId, userId, lang)
+		await this.slugService.deleteSlugsForEntity(
+			storeId,
+			attributeId,
+			'ATTRIBUTE'
+		)
 		return await this.prisma.attribute.delete({
 			where: { id: attributeId }
+		})
+	}
+
+	async deleteValues(
+		storeId: string,
+		userId: string,
+		attributeId: string,
+		dto: DeleteValuesDto,
+		lang: string
+	) {
+		await this.validateStore(storeId, lang)
+		const attribute = await this.validateAttribute(
+			storeId,
+			attributeId,
+			userId,
+			lang
+		)
+
+		const { valueIds } = dto
+
+		const existingValueIds = (attribute.values as { id: string }[])
+			.map(v => v.id)
+			.filter(id => valueIds.includes(id))
+
+		if (!existingValueIds.length) {
+			throw new NotFoundException('No matching values found to delete')
+		}
+
+		return this.prisma.attributeValue.deleteMany({
+			where: {
+				id: { in: existingValueIds },
+				attributeId
+			}
 		})
 	}
 
@@ -351,15 +493,14 @@ export class AttributeService {
 	) {
 		const attribute = await this.prisma.attribute.findUniqueOrThrow({
 			where: {
-				id: attributeId,
-				storeId,
-				store: {
-					OR: [{ ownerId: userId }, { staffs: { some: { userId } } }]
-				}
+				id: attributeId
 			},
 			include: {
 				translations: true,
-				values: { include: { translations: true } }
+				values: { include: { translations: true } },
+				store: {
+					include: { staffs: true }
+				}
 			}
 		})
 
@@ -367,6 +508,19 @@ export class AttributeService {
 			throw new NotFoundException(
 				this.messageService.notFound('attribute', lang)
 			)
+		}
+
+		if (attribute.store) {
+			const canAccess =
+				attribute.store.id === storeId &&
+				(attribute.store.ownerId === userId ||
+					attribute.store.staffs.some(s => s.userId === userId))
+
+			if (!canAccess) {
+				throw new NotFoundException(
+					this.messageService.notFound('attribute', lang)
+				)
+			}
 		}
 
 		return attribute

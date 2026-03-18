@@ -27,6 +27,7 @@ import {
 	CreateAttributeDto,
 	UpdateAttributeDto
 } from './dto/create-attribute.dto'
+import { DeleteValuesDto } from './dto/delete-values.dto'
 import { ReorderAttributeDto } from './dto/reorder-attribute.dto'
 
 @Controller(':storeSlug/attributes')
@@ -78,7 +79,7 @@ export class AttributeController {
 	@Roles('ADMIN', 'CONTENT_MANAGER')
 	@Post()
 	@UseInterceptors(SlugInterceptor)
-	@CreateSlugs({ entityType: 'ATTRIBUTE' })
+	@CreateSlugs({ entityType: SlugEntityType.ATTRIBUTE })
 	async create(
 		@Req() req: StoreRequest,
 		@Body() dto: CreateAttributeDto,
@@ -142,6 +143,30 @@ export class AttributeController {
 			req.storeId,
 			userId,
 			attributeId,
+			lang
+		)
+	}
+
+	@HttpCode(204)
+	@Auth()
+	@Roles('ADMIN', 'CONTENT_MANAGER')
+	@Delete(':attributeSlug/delete-values')
+	async deleteValues(
+		@SlugEntity({
+			entityType: SlugEntityType.ATTRIBUTE,
+			param: 'attributeSlug'
+		})
+		attributeId: string,
+		@Req() req: StoreRequest,
+		@CurrentUser('id') userId: string,
+		@Body() dto: DeleteValuesDto,
+		@Lang() lang: string
+	) {
+		return this.attributeService.deleteValues(
+			req.storeId,
+			userId,
+			attributeId,
+			dto,
 			lang
 		)
 	}

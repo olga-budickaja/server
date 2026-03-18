@@ -9,7 +9,6 @@ import { ConfigService } from '@nestjs/config'
 import { JwtService } from '@nestjs/jwt'
 import { hash, verify } from 'argon2'
 import type { Request, Response } from 'express'
-import { PrismaService } from 'prisma.service'
 import {
 	EXPIRE_DAY_REFRESH_TOKEN,
 	REFRESH_TOKEN_NAME
@@ -23,6 +22,7 @@ import {
 import { MessagesService } from 'src/languages/messages/messages.service'
 import { ResourceType } from 'src/languages/types/language.type'
 import { MailService } from 'src/libs/mail/mail.service'
+import { PrismaService } from 'src/libs/prisma/prisma.service'
 import { RedisService } from 'src/libs/redis/redis.service'
 import { UserService } from 'src/user/user.service'
 

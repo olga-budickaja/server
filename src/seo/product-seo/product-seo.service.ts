@@ -3,9 +3,10 @@ import {
 	Injectable,
 	NotFoundException
 } from '@nestjs/common'
-import { PrismaService } from 'prisma.service'
 import { MessagesService } from 'src/languages/messages/messages.service'
 import { mapLanguage } from 'src/languages/utils/map-language.util'
+import { PrismaService } from 'src/libs/prisma/prisma.service'
+import { StoreService } from 'src/store/store.service'
 
 import { SeoDto } from '../dto/seo.dto'
 
@@ -13,16 +14,25 @@ import { SeoDto } from '../dto/seo.dto'
 export class ProductSeoService {
 	constructor(
 		private readonly prisma: PrismaService,
-		private readonly messageService: MessagesService
+		private readonly messageService: MessagesService,
+		private readonly storeService: StoreService
 	) {}
 
-	async getByProductId(productId: string, lang: string = 'en') {
+	async getByProductId(
+		storeId: string,
+		productId: string,
+		lang: string = 'en'
+	) {
+		await this.storeService.validateStore(storeId, lang)
+
 		return this.prisma.productSeo.findMany({
 			where: { productId, language: mapLanguage(lang) }
 		})
 	}
 
-	async getById(id: string, lang: string = 'en') {
+	async getById(storeId: string, id: string, lang: string = 'en') {
+		await this.storeService.validateStore(storeId, lang)
+
 		const seo = await this.prisma.productSeo.findUnique({
 			where: {
 				id
@@ -38,7 +48,15 @@ export class ProductSeoService {
 		return seo
 	}
 
-	async create(productId: string, dto: SeoDto, lang: string = 'en') {
+	async create(
+		storeId: string,
+		productId: string,
+		userId: string,
+		dto: SeoDto,
+		lang: string = 'en'
+	) {
+		await this.storeService.validateStoreByCreateEdit(storeId, userId, lang)
+
 		const exists = await this.prisma.productSeo.findFirst({
 			where: { productId, language: dto.language }
 		})
@@ -58,8 +76,13 @@ export class ProductSeoService {
 		})
 	}
 
-	async update(id: string, dto: SeoDto, lang: string = 'en') {
-		await this.getById(id, lang)
+	async update(
+		storeId: string,
+		id: string,
+		dto: SeoDto,
+		lang: string = 'en'
+	) {
+		await this.getById(storeId, id, lang)
 
 		return this.prisma.productSeo.update({
 			where: { id },
@@ -70,8 +93,8 @@ export class ProductSeoService {
 		})
 	}
 
-	async delete(id: string, lang: string = 'en') {
-		await this.getById(id, lang)
+	async delete(storeId: string, id: string, lang: string = 'en') {
+		await this.getById(storeId, id, lang)
 		return this.prisma.productSeo.delete({ where: { id } })
 	}
 }

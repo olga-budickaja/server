@@ -1,5 +1,4 @@
 import { Module } from '@nestjs/common'
-import { PrismaService } from 'prisma.service'
 import { MessagesService } from 'src/languages/messages/messages.service'
 
 import { ProductModule } from '../product.module'
@@ -9,6 +8,6 @@ import { ProductPromotionService } from './product-promotion.service'
 @Module({
 	imports: [ProductModule],
 	controllers: [ProductPromotionController],
-	providers: [ProductPromotionService, PrismaService, MessagesService]
+	providers: [ProductPromotionService, MessagesService]
 })
 export class ProductPromotionModule {}

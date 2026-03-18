@@ -3,8 +3,9 @@ import {
 	Injectable,
 	NotFoundException
 } from '@nestjs/common'
-import { PrismaService } from 'prisma.service'
 import { MessagesService } from 'src/languages/messages/messages.service'
+import { PrismaService } from 'src/libs/prisma/prisma.service'
+import { StoreService } from 'src/store/store.service'
 
 import { ColorDto } from './dto/color.dto'
 
@@ -12,11 +13,12 @@ import { ColorDto } from './dto/color.dto'
 export class ColorService {
 	constructor(
 		private readonly prisma: PrismaService,
-		private readonly messageService: MessagesService
+		private readonly messageService: MessagesService,
+		private readonly storeService: StoreService
 	) {}
 
 	async getByStoreId(storeId: string, lang: string, page = 1, limit = 10) {
-		await this.validateStore(storeId, lang)
+		await this.storeService.validateStore(storeId, lang)
 		const skip = (page - 1) * limit
 		const colors = await this.prisma.color.findMany({
 			where: { storeId },
@@ -54,7 +56,14 @@ export class ColorService {
 		}
 	}
 
-	async getById(id: string, lang: string = 'en') {
+	async getById(
+		storeId: string,
+		userId: string,
+		id: string,
+		lang: string = 'en'
+	) {
+		await this.storeService.validateStoreByCreateEdit(storeId, userId, lang)
+
 		const color = await this.prisma.color.findUnique({
 			where: {
 				id
@@ -77,8 +86,13 @@ export class ColorService {
 		return { ...color, media }
 	}
 
-	async create(storeId: string, dto: ColorDto, lang: string = 'en') {
-		await this.validateStore(storeId, lang)
+	async create(
+		storeId: string,
+		userId: string,
+		dto: ColorDto,
+		lang: string = 'en'
+	) {
+		await this.storeService.validateStoreByCreateEdit(storeId, userId, lang)
 		const exists = await this.prisma.color.findFirst({
 			where: {
 				value: dto.value
@@ -96,8 +110,14 @@ export class ColorService {
 		})
 	}
 
-	async update(id: string, dto: ColorDto, lang: string = 'en') {
-		await this.getById(id, lang)
+	async update(
+		storeId: string,
+		userId: string,
+		id: string,
+		dto: ColorDto,
+		lang: string = 'en'
+	) {
+		await this.getById(storeId, userId, id, lang)
 
 		return this.prisma.color.update({
 			where: { id },
@@ -105,20 +125,13 @@ export class ColorService {
 		})
 	}
 
-	async delete(id: string, lang: string = 'en') {
-		await this.getById(id, lang)
+	async delete(
+		storeId: string,
+		userId: string,
+		id: string,
+		lang: string = 'en'
+	) {
+		await this.getById(storeId, userId, id, lang)
 		return this.prisma.color.delete({ where: { id } })
-	}
-
-	private async validateStore(storeId: string, lang: string) {
-		const store = await this.prisma.store.findUnique({
-			where: { id: storeId }
-		})
-
-		if (!store) {
-			throw new NotFoundException(
-				this.messageService.notFound('store', lang)
-			)
-		}
 	}
 }

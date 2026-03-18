@@ -4,7 +4,6 @@ import {
 	Injectable,
 	NotFoundException
 } from '@nestjs/common'
-import { PrismaService } from 'prisma.service'
 import {
 	Attribute,
 	Category,
@@ -13,8 +12,9 @@ import {
 import type { EnumLanguage } from 'src/generated/prisma/enums'
 import { MessagesService } from 'src/languages/messages/messages.service'
 import { mapLanguage } from 'src/languages/utils/map-language.util'
+import { PrismaService } from 'src/libs/prisma/prisma.service'
 import { MediaService } from 'src/media/media.service'
-import { ProductService } from 'src/product/product.service'
+import { StoreService } from 'src/store/store.service'
 
 import { CreateCategoryDto, UpdateCategoryDto } from './dto/create-category.dto'
 import { ReorderCategoryDto } from './dto/reorder-category.dto'
@@ -26,11 +26,16 @@ export class CategoryService {
 		private prisma: PrismaService,
 		private readonly messageService: MessagesService,
 		private readonly mediaService: MediaService,
-		private readonly productSevice: ProductService
+		private readonly storeService: StoreService
 	) {}
 
-	async getAllCategoriesForAdmin(storeId: string, lang: string) {
-		await this.productSevice.validateStore(storeId, lang)
+	async getAllCategoriesForAdmin(
+		storeId: string,
+		userId: string,
+		lang: string
+	) {
+		await this.storeService.validateStoreByCreateEdit(storeId, userId, lang)
+
 		const categories = await this.prisma.category.findMany({
 			where: { storeId },
 			include: {
@@ -55,6 +60,7 @@ export class CategoryService {
 	}
 
 	async getAllCategoriesForFrontend(storeId: string, lang: string) {
+		await this.storeService.validateStore(storeId, lang)
 		const categories = await this.prisma.category.findMany({
 			where: { storeId },
 			include: {
@@ -98,7 +104,14 @@ export class CategoryService {
 		return this.buildTree(filteredCategories)
 	}
 
-	async getById(storeId: string, categoryId: string, lang: string = 'en') {
+	async getById(
+		storeId: string,
+		categoryId: string,
+		userId: string,
+		lang: string = 'en'
+	) {
+		await this.storeService.validateStoreByCreateEdit(storeId, userId, lang)
+
 		const category = await this.prisma.category.findUnique({
 			where: {
 				id: categoryId,
@@ -171,7 +184,13 @@ export class CategoryService {
 		}
 	}
 
-	async create(storeId: string, dto: CreateCategoryDto, lang: string = 'en') {
+	async create(
+		storeId: string,
+		userId: string,
+		dto: CreateCategoryDto,
+		lang: string = 'en'
+	) {
+		await this.storeService.validateStoreByCreateEdit(storeId, userId, lang)
 		if (!dto.translations || dto.translations.length === 0) {
 			const message = this.messageService.required('slug', lang)
 			throw new BadRequestException(message)
@@ -228,10 +247,11 @@ export class CategoryService {
 	async update(
 		storeId: string,
 		categoryId: string,
+		userId: string,
 		dto: UpdateCategoryDto,
 		lang: string = 'en'
 	) {
-		await this.getById(categoryId, lang)
+		await this.getById(storeId, categoryId, userId, lang)
 
 		if (dto.parentId === categoryId) {
 			const message = this.messageService.conflict('category', lang)
@@ -328,8 +348,13 @@ export class CategoryService {
 		})
 	}
 
-	async delete(categoryId: string, lang: string) {
-		await this.getById(categoryId, lang)
+	async delete(
+		storeId: string,
+		categoryId: string,
+		userId: string,
+		lang: string
+	) {
+		await this.getById(storeId, categoryId, userId, lang)
 
 		await this.mediaService.deleteByObjectId(categoryId)
 

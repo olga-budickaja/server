@@ -1,6 +1,6 @@
 import crypto from 'crypto'
-import { PrismaService } from 'prisma.service'
 import type { TokenType } from 'src/generated/prisma/client'
+import { PrismaService } from 'src/libs/prisma/prisma.service'
 
 export async function generateToken(
 	prismaService: PrismaService,

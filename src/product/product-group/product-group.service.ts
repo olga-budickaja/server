@@ -1,7 +1,8 @@
 import { Injectable, NotFoundException } from '@nestjs/common'
-import { PrismaService } from 'prisma.service'
 import { MessagesService } from 'src/languages/messages/messages.service'
 import { mapLanguage } from 'src/languages/utils/map-language.util'
+import { PrismaService } from 'src/libs/prisma/prisma.service'
+import { StoreService } from 'src/store/store.service'
 
 import { ProductGroupDto } from './dto/product-group.dto'
 
@@ -9,11 +10,12 @@ import { ProductGroupDto } from './dto/product-group.dto'
 export class ProductGroupService {
 	constructor(
 		private readonly prisma: PrismaService,
-		private readonly messageService: MessagesService
+		private readonly messageService: MessagesService,
+		private readonly storeService: StoreService
 	) {}
 
 	async getByStoreId(storeId: string, lang: string, page = 1, limit = 10) {
-		await this.validateStore(storeId, lang)
+		await this.storeService.validateStore(storeId, lang)
 		const skip = (page - 1) * limit
 		const data = await this.prisma.productGroup.findMany({
 			where: { storeId },
@@ -50,7 +52,8 @@ export class ProductGroupService {
 	}
 
 	async getById(id: string, storeId: string, lang: string = 'en') {
-		await this.validateStore(storeId, lang)
+		await this.storeService.validateStore(storeId, lang)
+
 		const group = await this.prisma.productGroup.findUnique({
 			where: {
 				id
@@ -76,7 +79,13 @@ export class ProductGroupService {
 		return group
 	}
 
-	async getByProductId(productId: string, lang: string = 'en') {
+	async getByProductId(
+		storeId: string,
+		productId: string,
+		lang: string = 'en'
+	) {
+		await this.storeService.validateStore(storeId, lang)
+
 		const groups = await this.prisma.productGroup.findMany({
 			where: {
 				products: { some: { id: productId } }
@@ -103,8 +112,14 @@ export class ProductGroupService {
 		return groups
 	}
 
-	async create(storeId: string, dto: ProductGroupDto, lang: string = 'en') {
-		await this.validateStore(storeId, lang)
+	async create(
+		storeId: string,
+		userId: string,
+		dto: ProductGroupDto,
+		lang: string = 'en'
+	) {
+		await this.storeService.validateStoreByCreateEdit(storeId, userId, lang)
+
 		return this.prisma.productGroup.create({
 			data: {
 				storeId,
@@ -133,20 +148,8 @@ export class ProductGroupService {
 		})
 	}
 
-	async delete(id: string, lang: string = 'en') {
-		await this.getById(id, lang)
+	async delete(storeId: string, id: string, lang: string = 'en') {
+		await this.getById(id, storeId, lang)
 		return this.prisma.productGroup.delete({ where: { id } })
-	}
-
-	private async validateStore(storeId: string, lang: string) {
-		const store = await this.prisma.store.findUnique({
-			where: { id: storeId }
-		})
-
-		if (!store) {
-			throw new NotFoundException(
-				this.messageService.notFound('store', lang)
-			)
-		}
 	}
 }

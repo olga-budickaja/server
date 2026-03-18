@@ -4,10 +4,10 @@ import {
 	NotFoundException
 } from '@nestjs/common'
 import { hash } from 'argon2'
-import { PrismaService } from 'prisma.service'
 import { AuthDto } from 'src/auth/dto/auth.dto'
 import { Prisma, type User } from 'src/generated/prisma/client'
 import { MessagesService } from 'src/languages/messages/messages.service'
+import { PrismaService } from 'src/libs/prisma/prisma.service'
 
 import { UpdateUserDto } from './dto/update-user.dto'
 import { PaginatedResult, PaginationParams } from './types/pagination.type'

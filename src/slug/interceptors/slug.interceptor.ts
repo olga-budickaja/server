@@ -7,6 +7,9 @@ import {
 import { Reflector } from '@nestjs/core'
 import { Request } from 'express'
 import { mergeMap, Observable } from 'rxjs'
+import { SlugEntityType } from 'src/generated/prisma/enums'
+import { PrismaService } from 'src/libs/prisma/prisma.service'
+import { StoreRequest } from 'src/store/types/request-store.type'
 
 import {
 	CREATE_SLUGS_KEY,
@@ -19,6 +22,7 @@ import { SlugRequestBody, SlugTranslationInput } from '../types/slug-body.type'
 export class SlugInterceptor implements NestInterceptor {
 	constructor(
 		private reflector: Reflector,
+		private prisma: PrismaService,
 		private slugService: SlugService
 	) {}
 
@@ -35,13 +39,9 @@ export class SlugInterceptor implements NestInterceptor {
 
 		const request = context
 			.switchToHttp()
-			.getRequest<Request & { body: SlugRequestBody }>()
+			.getRequest<StoreRequest & { body: SlugRequestBody }>()
 
 		const body = request.body as SlugRequestBody
-		const storeId =
-			typeof request.params.storeId === 'string'
-				? request.params.storeId
-				: body.storeId
 
 		return next.handle().pipe(
 			mergeMap(
@@ -49,18 +49,24 @@ export class SlugInterceptor implements NestInterceptor {
 					id?: string
 					translations: SlugTranslationInput[]
 				}) => {
-					if (!result?.id || !storeId) return result
+					if (!result?.id) return result
+
+					let storeId: string
+
+					if (options.entityType === SlugEntityType.STORE) {
+						storeId = result.id
+					} else {
+						storeId = request.storeId
+					}
 
 					const translations: SlugTranslationInput[] =
 						result.translations ?? body.translations
-
 					if (!translations?.length) return result
 
 					await this.slugService.createOrUpdateSlugs(
 						storeId,
 						result.id,
 						options.entityType,
-
 						translations
 					)
 

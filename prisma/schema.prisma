@@ -211,7 +211,8 @@ model Slug {
 
   createdAt DateTime @default(now())
 
-  @@unique([storeId, slug])
+  @@unique([storeId, slug, language])
+  @@map("slugs")
 }
 
 model SlugCache {
@@ -225,10 +226,10 @@ model SlugCache {
   entityId   String
 
   createdAt DateTime  @default(now())
-  category  Category? @relation("CategorySlug", fields: [entityId], references: [id])
 
-  @@unique([storeId, slug])
+  @@unique([storeId, slug, language])
   @@index([storeId, entityType, entityId, language])
+  @@map("slug_caches")
 }
 
 model Attribute {
@@ -258,7 +259,6 @@ model AttributeValue {
   attributeId String @map("attribute_id")
 
   value String
-  label String?
 
   order Int?
 
@@ -654,7 +654,6 @@ model Category {
   products     Product[]
   seo          CategorySeo[]
   attributes   CategoryAttribute[]
-  slugCache    SlugCache[]           @relation("CategorySlug")
 
   @@map("categories")
 }

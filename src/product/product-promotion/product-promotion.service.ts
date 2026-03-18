@@ -1,26 +1,18 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import { PrismaService } from 'prisma.service';
-import { ObjectType, PromotionTargetRole, PromotionTargetType } from 'src/generated/prisma/enums';
-import { MessagesService } from 'src/languages/messages/messages.service';
-import { generateUniqueSlug } from 'src/utils/generate-unique-slug';
+import { Injectable, NotFoundException } from '@nestjs/common'
+import {
+	ObjectType,
+	PromotionTargetRole,
+	PromotionTargetType
+} from 'src/generated/prisma/enums'
+import { MessagesService } from 'src/languages/messages/messages.service'
+import { PrismaService } from 'src/libs/prisma/prisma.service'
 
-
-
-import { ProductService } from '../product.service';
-import { CreatePromotionDto, PromotionTranslationDto, UpdatePromotionDto } from './dto/promotion.dto';
-
-
-
-
-
-
-
-
-
-
-
-
-
+import { ProductService } from '../product.service'
+import {
+	CreatePromotionDto,
+	PromotionTranslationDto,
+	UpdatePromotionDto
+} from './dto/promotion.dto'
 
 @Injectable()
 export class ProductPromotionService {

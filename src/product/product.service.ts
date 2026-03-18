@@ -3,7 +3,6 @@ import {
 	Injectable,
 	NotFoundException
 } from '@nestjs/common'
-import { PrismaService } from 'prisma.service'
 import { BreadcrumbService } from 'src/breadcrumb/breadcrumb.service'
 import {
 	BundleItem,
@@ -16,7 +15,9 @@ import {
 import { SortOrder } from 'src/generated/prisma/internal/prismaNamespace'
 import { MessagesService } from 'src/languages/messages/messages.service'
 import { mapLanguage } from 'src/languages/utils/map-language.util'
+import { PrismaService } from 'src/libs/prisma/prisma.service'
 import { MediaService } from 'src/media/media.service'
+import { StoreService } from 'src/store/store.service'
 
 import {
 	CreateProductDto,
@@ -45,6 +46,7 @@ export class ProductService {
 		private prisma: PrismaService,
 		private readonly messageService: MessagesService,
 		private readonly mediaService: MediaService,
+		private readonly storeService: StoreService,
 		private readonly breadcrimbService: BreadcrumbService
 	) {}
 
@@ -82,7 +84,7 @@ export class ProductService {
 		sortBy: SortBy = 'name',
 		sortOrder: SortOrder = 'asc'
 	) {
-		await this.validateStore(storeId, lang)
+		await this.storeService.validateStore(storeId, lang)
 
 		const where: Prisma.ProductWhereInput = {
 			categoryId,
@@ -150,7 +152,7 @@ export class ProductService {
 		productId: string,
 		lang: string
 	) {
-		await this.validateStore(storeId, lang)
+		await this.storeService.validateStore(storeId, lang)
 
 		const currentProduct = await this.getProductPageForUser(
 			storeId,
@@ -199,7 +201,7 @@ export class ProductService {
 		productId: string,
 		lang: string
 	) {
-		const store = await this.validateStore(storeId, lang)
+		const store = await this.storeService.validateStore(storeId, lang)
 		const currencyId = store.baseCurrencyId!
 
 		const product = await this.prisma.product.findUnique({
@@ -315,7 +317,7 @@ export class ProductService {
 		dto: CreateProductDto,
 		lang: string
 	) {
-		await this.validateStoreByCreateEdit(storeId, userId, lang)
+		await this.storeService.validateStoreByCreateEdit(storeId, userId, lang)
 
 		if (!dto.translations || dto.translations.length === 0) {
 			const message = this.messageService.required('slug', lang)
@@ -352,7 +354,7 @@ export class ProductService {
 		dto: UpdateProductDto,
 		lang: string
 	) {
-		await this.validateStore(storeId, lang)
+		await this.storeService.validateStore(storeId, lang)
 		await this.validateProduct(storeId, productId, userId, lang)
 
 		const {
@@ -415,7 +417,7 @@ export class ProductService {
 		dto: ReorderProductDto,
 		lang: string = 'en'
 	) {
-		await this.validateStoreByCreateEdit(storeId, userId, lang)
+		await this.storeService.validateStoreByCreateEdit(storeId, userId, lang)
 
 		const { ids } = dto
 		return this.prisma.$transaction(async tx => {
@@ -451,7 +453,7 @@ export class ProductService {
 		userId: string,
 		lang: string
 	) {
-		await this.validateStore(storeId, lang)
+		await this.storeService.validateStore(storeId, lang)
 		await this.validateProduct(storeId, productId, userId, lang)
 
 		const medias = await this.mediaService.findByObjectId(productId)
@@ -465,22 +467,22 @@ export class ProductService {
 		})
 	}
 
-	async validateStore(storeId: string, lang: string) {
-		const store = await this.prisma.store.findUnique({
-			where: { id: storeId },
-			include: {
-				staffs: true
-			}
-		})
+	// async validateStore(storeId: string, lang: string) {
+	// 	const store = await this.prisma.store.findUnique({
+	// 		where: { id: storeId },
+	// 		include: {
+	// 			staffs: true
+	// 		}
+	// 	})
 
-		if (!store) {
-			throw new NotFoundException(
-				this.messageService.notFound('store', lang)
-			)
-		}
+	// 	if (!store) {
+	// 		throw new NotFoundException(
+	// 			this.messageService.notFound('store', lang)
+	// 		)
+	// 	}
 
-		return store
-	}
+	// 	return store
+	// }
 
 	private async searchProducts(
 		where: Prisma.ProductWhereInput,
@@ -493,7 +495,7 @@ export class ProductService {
 	) {
 		const skip = (page - 1) * limit
 
-		const store = await this.validateStore(storeId, lang)
+		const store = await this.storeService.validateStore(storeId, lang)
 
 		const currencyId = store.baseCurrencyId!
 
@@ -581,22 +583,22 @@ export class ProductService {
 		}
 	}
 
-	async validateStoreByCreateEdit(
-		storeId: string,
-		userId: string,
-		lang: string
-	) {
-		const store = await this.validateStore(storeId, lang)
+	// async validateStoreByCreateEdit(
+	// 	storeId: string,
+	// 	userId: string,
+	// 	lang: string
+	// ) {
+	// 	const store = await this.validateStore(storeId, lang)
 
-		const isOwner = store.ownerId === userId
-		const isStaff = store.staffs.some(staff => staff.userId === userId)
+	// 	const isOwner = store.ownerId === userId
+	// 	const isStaff = store.staffs.some(staff => staff.userId === userId)
 
-		if (!isOwner && !isStaff) {
-			throw new NotFoundException(
-				this.messageService.notFound('store', lang)
-			)
-		}
-	}
+	// 	if (!isOwner && !isStaff) {
+	// 		throw new NotFoundException(
+	// 			this.messageService.notFound('store', lang)
+	// 		)
+	// 	}
+	// }
 
 	private async validateProduct(
 		storeId: string,

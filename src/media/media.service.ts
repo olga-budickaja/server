@@ -4,7 +4,6 @@ import {
 	Injectable,
 	NotFoundException
 } from '@nestjs/common'
-import { PrismaService } from 'prisma.service'
 import {
 	MediaKind,
 	MediaType,
@@ -14,6 +13,7 @@ import {
 import { MessagesService } from 'src/languages/messages/messages.service'
 import { mapLanguage } from 'src/languages/utils/map-language.util'
 import { CloudinaryService } from 'src/libs/cloudinary/cloudinary.service'
+import { PrismaService } from 'src/libs/prisma/prisma.service'
 
 import { ReorderMediaDto } from './dto/reorder-media.dto'
 import { UploadMediaDto } from './dto/upload-media.dto'

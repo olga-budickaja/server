@@ -21,6 +21,7 @@ import { CreateSlugs } from 'src/slug/decorators/create-slug.decorator'
 import { SlugEntity } from 'src/slug/decorators/slug-entity.decorator'
 import { SlugInterceptor } from 'src/slug/interceptors/slug.interceptor'
 import type { StoreRequest } from 'src/store/types/request-store.type'
+import { CurrentUser } from 'src/user/decorators/user.decorator'
 
 import { CategoryService } from './category.service'
 import { CreateCategoryDto, UpdateCategoryDto } from './dto/create-category.dto'
@@ -35,10 +36,12 @@ export class CategoryController {
 	@Get('all')
 	async getAllCategoriesForAdmin(
 		@Req() req: StoreRequest,
+		@CurrentUser('id') userId: string,
 		@Lang() lang: string
 	) {
 		return await this.categoryService.getAllCategoriesForAdmin(
 			req.storeId,
+			userId,
 			lang
 		)
 	}
@@ -58,14 +61,21 @@ export class CategoryController {
 	@Get('by-id/:categorySlug')
 	@Roles('ADMIN', 'CONTENT_MANAGER')
 	async getById(
+		@Req() req: StoreRequest,
 		@SlugEntity({
 			entityType: SlugEntityType.CATEGORY,
 			param: 'categorySlug'
 		})
 		categoryId: string,
+		@CurrentUser('id') userId: string,
 		@Lang() lang: string
 	) {
-		return this.categoryService.getById(categoryId, lang)
+		return this.categoryService.getById(
+			req.storeId,
+			categoryId,
+			userId,
+			lang
+		)
 	}
 
 	@Auth()
@@ -95,10 +105,11 @@ export class CategoryController {
 	@CreateSlugs({ entityType: SlugEntityType.CATEGORY })
 	async create(
 		@Req() req: StoreRequest,
+		@CurrentUser('id') userId: string,
 		@Body() dto: CreateCategoryDto,
 		@Lang() lang: string
 	) {
-		return this.categoryService.create(req.storeId, dto, lang)
+		return this.categoryService.create(req.storeId, userId, dto, lang)
 	}
 
 	@UsePipes(new ValidationPipe({ transform: true }))
@@ -109,6 +120,7 @@ export class CategoryController {
 	@CreateSlugs({ entityType: SlugEntityType.CATEGORY })
 	async update(
 		@Req() req: StoreRequest,
+		@CurrentUser('id') userId: string,
 		@SlugEntity({
 			entityType: SlugEntityType.CATEGORY,
 			param: 'categorySlug'
@@ -117,7 +129,13 @@ export class CategoryController {
 		@Body() dto: UpdateCategoryDto,
 		@Lang() lang: string
 	) {
-		return this.categoryService.update(req.storeId, categoryId, dto, lang)
+		return this.categoryService.update(
+			req.storeId,
+			categoryId,
+			userId,
+			dto,
+			lang
+		)
 	}
 
 	@Auth()
@@ -137,6 +155,8 @@ export class CategoryController {
 	@Roles('ADMIN', 'CONTENT_MANAGER')
 	@Delete(':categorySlug')
 	async delete(
+		@Req() req: StoreRequest,
+		@CurrentUser('id') userId: string,
 		@SlugEntity({
 			entityType: SlugEntityType.CATEGORY,
 			param: 'categorySlug'
@@ -144,6 +164,11 @@ export class CategoryController {
 		categoryId: string,
 		@Lang() lang: string
 	) {
-		return this.categoryService.delete(categoryId, lang)
+		return this.categoryService.delete(
+			req.storeId,
+			categoryId,
+			userId,
+			lang
+		)
 	}
 }

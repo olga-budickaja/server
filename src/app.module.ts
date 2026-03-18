@@ -1,4 +1,9 @@
-import { Module } from '@nestjs/common'
+import {
+	MiddlewareConsumer,
+	Module,
+	NestModule,
+	RequestMethod
+} from '@nestjs/common'
 import { ConfigModule } from '@nestjs/config'
 
 import { AttributeModule } from './attribute/attribute.module'
@@ -15,26 +20,31 @@ import { MessagesModule } from './languages/messages/messages.module'
 import { CloudinaryModule } from './libs/cloudinary/cloudinary.module'
 import { CronModule } from './libs/cron/cron.module'
 import { MailModule } from './libs/mail/mail.module'
+import { PrismaMiddleware } from './libs/prisma/middlewares/prisma.middleware'
+import { PrismaModule } from './libs/prisma/prisma.module'
 import { RedisModule } from './libs/redis/redis.module'
 import { MediaModule } from './media/media.module'
+import { CartModule } from './order/cart/cart.module'
 import { OrderModule } from './order/order.module'
 import { ProductGroupModule } from './product/product-group/product-group.module'
 import { ProductPromotionModule } from './product/product-promotion/product-promotion.module'
+import { PromotionEngineModule } from './product/product-promotion/promotion-engine/promotion-engine.module'
 import { ProductModule } from './product/product.module'
 import { ReviewModule } from './review/review.module'
 import { CategorySeoModule } from './seo/category-seo/category-seo.module'
 import { ProductSeoModule } from './seo/product-seo/product-seo.module'
 import { StoreSeoModule } from './seo/store-seo/store-seo.module'
+import { SlugResolverMiddleware } from './slug/middlewares/slug-resolver.middleware'
+import { SlugModule } from './slug/slug.module'
 import { StatisticsModule } from './statistics/statistics.module'
+import { StoreSlugMiddleware } from './store/middlewares/store.middleware'
 import { StoreModule } from './store/store.module'
 import { UserModule } from './user/user.module'
-import { PromotionEngineModule } from './product/product-promotion/promotion-engine/promotion-engine.module';
-import { CartModule } from './order/cart/cart.module';
-import { SlugModule } from './slug/slug.module';
 
 @Module({
 	imports: [
 		ConfigModule.forRoot({ isGlobal: true }),
+		PrismaModule,
 		LanguageModule,
 		MessagesModule,
 		AuthModule,
@@ -67,4 +77,17 @@ import { SlugModule } from './slug/slug.module';
 		SlugModule
 	]
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+	configure(consumer: MiddlewareConsumer) {
+		consumer
+			.apply(
+				PrismaMiddleware,
+				StoreSlugMiddleware,
+				SlugResolverMiddleware
+			)
+			.forRoutes({
+				path: ':storeSlug/*',
+				method: RequestMethod.ALL
+			})
+	}
+}

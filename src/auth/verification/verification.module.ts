@@ -1,7 +1,6 @@
 import { Module } from '@nestjs/common'
 import { ConfigModule, ConfigService } from '@nestjs/config'
 import { JwtModule } from '@nestjs/jwt'
-import { PrismaService } from 'prisma.service'
 import { getJwtConfig } from 'src/core/config/jwt.config'
 import { MessagesService } from 'src/languages/messages/messages.service'
 import { RedisService } from 'src/libs/redis/redis.service'
@@ -21,11 +20,6 @@ import { VerificationService } from './verification.service'
 		})
 	],
 	controllers: [VerificationController],
-	providers: [
-		VerificationService,
-		PrismaService,
-		RedisService,
-		MessagesService
-	]
+	providers: [VerificationService, RedisService, MessagesService]
 })
 export class VerificationModule {}

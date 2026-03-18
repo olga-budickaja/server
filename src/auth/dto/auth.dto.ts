@@ -16,3 +16,9 @@ export class AuthDto {
 	@IsString({ message: i18nValidationMessage('validation.string') })
 	password: string
 }
+
+export class RegisterUserDTO extends AuthDto {
+	@IsOptional()
+	@IsString()
+	storeId?: string
+}

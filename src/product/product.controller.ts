@@ -27,7 +27,7 @@ import { CreateProductDto, UpdateProductDto } from './dto/create-product.dto'
 import { ReorderProductDto } from './dto/reorder-product.dto'
 import { ProductService } from './product.service'
 
-@Controller(':storeId/products')
+@Controller(':storeSlug/products')
 export class ProductController {
 	constructor(private readonly productService: ProductService) {}
 
@@ -92,7 +92,7 @@ export class ProductController {
 		)
 	}
 
-	@Get(':storeId/:categorySlug')
+	@Get(':categorySlug')
 	async getByCategory(
 		@Req() req: StoreRequest,
 		@SlugEntity({

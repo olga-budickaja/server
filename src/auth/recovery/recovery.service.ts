@@ -4,10 +4,10 @@ import {
 	NotFoundException
 } from '@nestjs/common'
 import { hash } from 'argon2'
-import { PrismaService } from 'prisma.service'
 import { TokenType } from 'src/generated/prisma/enums'
 import { MessagesService } from 'src/languages/messages/messages.service'
 import { MailService } from 'src/libs/mail/mail.service'
+import { PrismaService } from 'src/libs/prisma/prisma.service'
 
 import { generateToken } from '../utils/generate-token.util'
 import { NewPasswordDto } from './dto/new-password.dto'

@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common'
-import { PrismaService } from 'prisma.service'
 import type { Category } from 'src/generated/prisma/client'
 import { mapLanguage } from 'src/languages/utils/map-language.util'
+import { PrismaService } from 'src/libs/prisma/prisma.service'
 import { BreadcrumbItem } from 'src/types/breadcrumb.type'
 
 @Injectable()

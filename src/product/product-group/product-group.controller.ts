@@ -5,29 +5,36 @@ import {
 	Get,
 	HttpCode,
 	HttpStatus,
-	Param,
 	Post,
 	Put,
 	Query,
+	Req,
+	UseInterceptors,
 	UsePipes,
 	ValidationPipe
 } from '@nestjs/common'
 import { Auth } from 'src/auth/decorators/auth.decorator'
 import { Roles } from 'src/auth/decorators/role.decorstor'
+import { SlugEntityType } from 'src/generated/prisma/enums'
 import { Lang } from 'src/languages/decorators/lang.decorator'
+import { CreateSlugs } from 'src/slug/decorators/create-slug.decorator'
+import { SlugEntity } from 'src/slug/decorators/slug-entity.decorator'
+import { SlugInterceptor } from 'src/slug/interceptors/slug.interceptor'
+import type { StoreRequest } from 'src/store/types/request-store.type'
+import { CurrentUser } from 'src/user/decorators/user.decorator'
 
 import { ProductGroupDto } from './dto/product-group.dto'
 import { ProductGroupService } from './product-group.service'
 
-@Controller('product-groups')
+@Controller(':storeSlug/product-groups')
 export class ProductGroupController {
 	constructor(private readonly productGroupService: ProductGroupService) {}
 
 	@Auth()
 	@Roles('ADMIN', 'CONTENT_MANAGER')
-	@Get(':storeId')
+	@Get()
 	async getByStoreId(
-		@Param('storeId') storeId: string,
+		@Req() req: StoreRequest,
 		@Lang() lang: string,
 		@Query('page') page: string,
 		@Query('limit') limit: string
@@ -36,7 +43,7 @@ export class ProductGroupController {
 		const limitNumber = parseInt(limit) || 10
 
 		return this.productGroupService.getByStoreId(
-			storeId,
+			req.storeId,
 			lang,
 			pageNumber,
 			limitNumber
@@ -45,9 +52,13 @@ export class ProductGroupController {
 
 	@Auth()
 	@Roles('ADMIN', 'CONTENT_MANAGER')
-	@Get('by-product/:storeId/:productId')
+	@Get(':productSlug')
 	async getProductId(
-		@Param('productId') productId: string,
+		@SlugEntity({
+			entityType: SlugEntityType.PRODUCT,
+			param: 'productSlug'
+		})
+		productId: string,
 		@Lang() lang: string
 	) {
 		return this.productGroupService.getByProductId(productId, lang)
@@ -55,47 +66,68 @@ export class ProductGroupController {
 
 	@Auth()
 	@Roles('ADMIN', 'CONTENT_MANAGER')
-	@Get('by-id/:storeId/:id')
+	@Get('by-id/:productId')
 	async getById(
-		@Param('id') id: string,
-		@Param('storeId') storeId: string,
+		@Req() req: StoreRequest,
+		@SlugEntity({
+			entityType: SlugEntityType.PRODUCT,
+			param: 'productSlug'
+		})
+		id: string,
 		@Lang() lang: string
 	) {
-		return this.productGroupService.getById(id, storeId, lang)
+		return this.productGroupService.getById(id, req.storeId, lang)
 	}
 
 	@UsePipes(new ValidationPipe({ transform: true }))
 	@Auth()
 	@Roles('ADMIN', 'CONTENT_MANAGER')
-	@Post(':storeId')
+	@Post()
+	@UseInterceptors(SlugInterceptor)
+	@CreateSlugs({ entityType: SlugEntityType.PRODUCT })
 	@HttpCode(HttpStatus.CREATED)
 	async create(
-		@Param('storeId') storeId: string,
+		@Req() req: StoreRequest,
+		@CurrentUser('id') userId: string,
 		@Body() dto: ProductGroupDto,
 		@Lang() lang: string
 	) {
-		return this.productGroupService.create(storeId, dto, lang)
+		return this.productGroupService.create(req.storeId, userId, dto, lang)
 	}
 
 	@UsePipes(new ValidationPipe({ transform: true }))
 	@Auth()
 	@Auth()
 	@Roles('ADMIN', 'CONTENT_MANAGER')
-	@Put(':storeId/:id')
+	@Put(':productSlug')
+	@UseInterceptors(SlugInterceptor)
+	@CreateSlugs({ entityType: SlugEntityType.PRODUCT })
 	async update(
-		@Param('id') id: string,
-		@Param('storeId') storeId: string,
+		@Req() req: StoreRequest,
+		@SlugEntity({
+			entityType: SlugEntityType.PRODUCT,
+			param: 'productSlug'
+		})
+		id: string,
 		@Body() dto: ProductGroupDto,
 		@Lang() lang: string
 	) {
-		return this.productGroupService.update(id, storeId, dto, lang)
+		return this.productGroupService.update(id, req.storeId, dto, lang)
 	}
 
 	@Auth()
 	@Roles('ADMIN', 'CONTENT_MANAGER')
-	@Delete(':id')
+	@Delete(':productSlug')
 	@HttpCode(HttpStatus.NO_CONTENT)
-	async delete(@Param('id') id: string, @Lang() lang: string) {
-		return this.productGroupService.delete(id, lang)
+	async delete(
+		@Req() req: StoreRequest,
+		@SlugEntity({
+			entityType: SlugEntityType.PRODUCT,
+			param: 'productSlug'
+		})
+		id: string,
+		@Lang() lang: string
+	) {
+		return this.productGroupService.delete(req.storeId, id, lang)
 	}
 }

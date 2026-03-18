@@ -1,7 +1,9 @@
-import { Body, Controller, Get, Param, Patch, Query } from '@nestjs/common'
+import { Body, Controller, Get, Patch, Query } from '@nestjs/common'
 import { Auth } from 'src/auth/decorators/auth.decorator'
 import { Roles } from 'src/auth/decorators/role.decorstor'
+import { SlugEntityType } from 'src/generated/prisma/enums'
 import { Lang } from 'src/languages/decorators/lang.decorator'
+import { SlugEntity } from 'src/slug/decorators/slug-entity.decorator'
 
 import { CurrentUser } from './decorators/user.decorator'
 import { UpdateUserDto } from './dto/update-user.dto'
@@ -38,11 +40,15 @@ export class UserController {
 	}
 
 	@Auth()
-	@Patch('profile/favorites/:productId')
+	@Patch('profile/favorites/:productSlug')
 	async toggleFavorite(
 		@CurrentUser('id') userId: string,
 		@Lang() lang: string,
-		@Param('productId') productId: string
+		@SlugEntity({
+			entityType: SlugEntityType.PRODUCT,
+			param: 'productSlug'
+		})
+		productId: string
 	) {
 		return this.userService.toggleFavorite(productId, userId, lang)
 	}

@@ -4,7 +4,6 @@ import cookieParser from 'cookie-parser'
 import { I18nValidationPipe } from 'nestjs-i18n'
 
 import { AppModule } from './app.module'
-import { StoreSlugMiddleware } from './store/middlewares/store.middleware'
 
 async function bootstrap() {
 	const app = await NestFactory.create(AppModule)
@@ -18,8 +17,6 @@ async function bootstrap() {
 		credentials: true,
 		exposedHeaders: ['Set-Cookie']
 	})
-
-	app.use(StoreSlugMiddleware)
 
 	// app.useGlobalPipes(new I18nValidationPipe())
 
