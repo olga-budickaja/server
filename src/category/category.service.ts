@@ -4,6 +4,7 @@ import {
 	Injectable,
 	NotFoundException
 } from '@nestjs/common'
+import { BreadcrumbService } from 'src/breadcrumb/breadcrumb.service'
 import {
 	Attribute,
 	Category,
@@ -14,11 +15,14 @@ import { MessagesService } from 'src/languages/messages/messages.service'
 import { mapLanguage } from 'src/languages/utils/map-language.util'
 import { PrismaService } from 'src/libs/prisma/prisma.service'
 import { MediaService } from 'src/media/media.service'
+import { SlugService } from 'src/slug/slug.service'
 import { StoreService } from 'src/store/store.service'
 
 import { CreateCategoryDto, UpdateCategoryDto } from './dto/create-category.dto'
 import { ReorderCategoryDto } from './dto/reorder-category.dto'
-import { CategoryWithTranslations } from './types/category-with-translations.type'
+import { categoryCatalogInclude } from './includes/category-catalog.include'
+import { CategoryCatalogResponse } from './types/category-catalog-response.type'
+import { CategoryCatalogPayload } from './types/include.type'
 
 @Injectable()
 export class CategoryService {
@@ -26,82 +30,27 @@ export class CategoryService {
 		private prisma: PrismaService,
 		private readonly messageService: MessagesService,
 		private readonly mediaService: MediaService,
-		private readonly storeService: StoreService
+		private readonly storeService: StoreService,
+		private readonly slugService: SlugService,
+		private readonly breadcrimbService: BreadcrumbService
 	) {}
 
-	async getAllCategoriesForAdmin(
-		storeId: string,
-		userId: string,
-		lang: string
-	) {
-		await this.storeService.validateStoreByCreateEdit(storeId, userId, lang)
-
-		const categories = await this.prisma.category.findMany({
-			where: { storeId },
-			include: {
-				translations: true,
-				attributes: {
-					include: {
-						attribute: true
-					}
-				},
-				seo: true,
-				parent: true
-			}
-		})
-
-		if (categories) {
-			categories.forEach(category => {
-				this.sortCategoryAttribute(category)
-			})
-
-			return this.findCategoriesWithMedia(categories)
-		}
-	}
-
-	async getAllCategoriesForFrontend(storeId: string, lang: string) {
+	async getAllCategories(storeId: string, lang: string) {
 		await this.storeService.validateStore(storeId, lang)
+
 		const categories = await this.prisma.category.findMany({
-			where: { storeId },
-			include: {
-				translations: true,
-				seo: true,
-				parent: true,
-				attributes: {
-					include: {
-						attribute: {
-							include: {
-								translations: {
-									where: { language: mapLanguage(lang) } //
-								}
-							}
-						}
-					}
+			where: {
+				storeId,
+				translations: {
+					some: { language: mapLanguage(lang) }
 				}
-			}
+			},
+			include: categoryCatalogInclude
 		})
 
 		if (categories) {
-			categories.forEach(category => {
-				this.sortCategoryAttribute(category)
-			})
+			return this.findCategoriesWithMedia(categories, lang)
 		}
-
-		const categoriesWithMedia =
-			await this.findCategoriesWithMedia(categories)
-
-		const filteredCategories: CategoryWithTranslations[] =
-			categoriesWithMedia.map(cat => ({
-				id: cat.id,
-				storeId: cat.storeId,
-				parentId: cat.parentId,
-				createdAt: cat.createdAt,
-				updatedAt: cat.updatedAt,
-				preview: cat.preview ?? undefined,
-				translations: cat.translations
-			}))
-
-		return this.buildTree(filteredCategories)
 	}
 
 	async getById(
@@ -164,7 +113,21 @@ export class CategoryService {
 		categoryId: string,
 		lang: string
 	) {
-		const category = await this.getById(storeId, categoryId, lang)
+		const category = await this.prisma.category.findUnique({
+			where: {
+				storeId,
+				id: categoryId
+			},
+			include: {
+				seo: true,
+				translations: true,
+				attributes: {
+					include: {
+						attribute: true
+					}
+				}
+			}
+		})
 
 		if (!category) {
 			throw new NotFoundException(
@@ -178,8 +141,15 @@ export class CategoryService {
 			t => t.language === mapLanguage(lang)
 		)
 
+		const breadcrumbs = await this.breadcrimbService.getCategoryBreadcrumbs(
+			category.id,
+			storeId,
+			lang
+		)
+
 		return {
 			...category,
+			breadcrumbs,
 			translation
 		}
 	}
@@ -358,13 +328,20 @@ export class CategoryService {
 
 		await this.mediaService.deleteByObjectId(categoryId)
 
+		await this.slugService.deleteSlugsForEntity(
+			storeId,
+			categoryId,
+			'CATEGORY'
+		)
+
 		return this.prisma.category.delete({
 			where: { id: categoryId }
 		})
 	}
 
 	private async findCategoriesWithMedia(
-		categories: CategoryWithTranslations[]
+		categories: CategoryCatalogPayload[],
+		lang: string
 	) {
 		const categoryIds = categories.map(s => s.id)
 		const media = await this.prisma.media.findMany({
@@ -376,16 +353,31 @@ export class CategoryService {
 
 		const previewMap = new Map(media.map(m => [m.objectId, m]))
 
+		const slugs = await this.prisma.slugCache.findMany({
+			where: {
+				entityId: { in: categoryIds },
+				entityType: 'CATEGORY',
+				language: mapLanguage(lang)
+			},
+			select: {
+				entityId: true,
+				slug: true
+			}
+		})
+
+		const slugMap = new Map(slugs.map(s => [s.entityId, s]))
+
 		return categories.map(category => ({
 			...category,
-			preview: previewMap.get(category.id) ?? null
+			preview: previewMap.get(category.id) ?? null,
+			slug: slugMap.get(category.id) ?? null
 		}))
 	}
 
 	private buildTree(
-		categories: CategoryWithTranslations[],
+		categories: CategoryCatalogResponse[],
 		parentId: string | null = null
-	): CategoryWithTranslations[] {
+	): CategoryCatalogResponse[] {
 		return categories
 			.filter(cat => cat.parentId === parentId)
 			.map(cat => ({

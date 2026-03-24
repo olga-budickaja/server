@@ -126,8 +126,9 @@ export class CreateProductDto {
 }
 
 export class UpdateProductVariantDto extends ProductVariantDto {
+	@IsOptional()
 	@IsString()
-	variantId: string
+	variantId?: string
 }
 export class UpdateProductDto extends CreateProductDto {
 	@IsOptional()

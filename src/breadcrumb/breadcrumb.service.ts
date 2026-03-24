@@ -23,7 +23,7 @@ export class BreadcrumbService {
 
             SELECT c.*
             FROM "categories" c
-            JOIN category_tree ct ON ct."parentId" = c.id
+            JOIN category_tree ct ON ct."parent_id" = c.id
             )
             SELECT * FROM category_tree;
     `
@@ -88,7 +88,7 @@ export class BreadcrumbService {
 
         SELECT c.*
         FROM "categories" c
-        JOIN category_tree ct ON ct."parentId" = c.id
+        JOIN category_tree ct ON c.id = ct."parent_id"
       )
       SELECT * FROM category_tree;
   `

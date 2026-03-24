@@ -3,12 +3,17 @@ import {
 	Body,
 	Controller,
 	Delete,
+	Get,
 	Param,
 	Patch,
 	Post,
+	Query,
+	Req,
 	UploadedFile,
 	UploadedFiles,
-	UseInterceptors
+	UseInterceptors,
+	UsePipes,
+	ValidationPipe
 } from '@nestjs/common'
 import { FileInterceptor, FilesInterceptor } from '@nestjs/platform-express'
 import { Auth } from 'src/auth/decorators/auth.decorator'
@@ -16,17 +21,27 @@ import { Roles } from 'src/auth/decorators/role.decorstor'
 import { uploadOptions } from 'src/core/config/upload.config'
 import { Lang } from 'src/languages/decorators/lang.decorator'
 import { CloudinaryService } from 'src/libs/cloudinary/cloudinary.service'
+import type { StoreRequest } from 'src/store/types/request-store.type'
 
+import { GetMediaDto } from './dto/get-media.dto'
 import { ReorderMediaDto } from './dto/reorder-media.dto'
 import { UploadMediaDto } from './dto/upload-media.dto'
 import { MediaService } from './media.service'
 
-@Controller('media')
+@Controller(':storeSlug/media')
 export class MediaController {
 	constructor(
 		private readonly mediaService: MediaService,
 		private readonly cloudinary: CloudinaryService
 	) {}
+
+	@Auth()
+	@Roles('ADMIN', 'CONTENT_MANAGER')
+	@Get()
+	@UsePipes(new ValidationPipe({ transform: true }))
+	async getAllMedia(@Req() req: StoreRequest, @Query() dto: GetMediaDto) {
+		return this.mediaService.getAllMedia(req.storeId, dto)
+	}
 
 	@Auth()
 	@Roles('ADMIN', 'CONTENT_MANAGER')

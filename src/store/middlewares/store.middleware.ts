@@ -35,7 +35,7 @@ export class StoreSlugMiddleware implements NestMiddleware {
 				})
 
 				if (!slugCache) {
-					return res.status(404).send('Store not found')
+					return next()
 				}
 
 				storeId = slugCache.entityId

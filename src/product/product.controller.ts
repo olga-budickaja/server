@@ -1,4 +1,5 @@
 import {
+	BadRequestException,
 	Body,
 	Controller,
 	Delete,
@@ -138,8 +139,7 @@ export class ProductController {
 		)
 	}
 
-	@Auth()
-	@Get(':productSlug')
+	@Get('page/:productSlug')
 	async getByIdForFrontend(
 		@Req() req: StoreRequest,
 		@SlugEntity({
@@ -156,7 +156,24 @@ export class ProductController {
 		)
 	}
 
-	@UsePipes(new ValidationPipe({ transform: true }))
+	@UsePipes(
+		new ValidationPipe({
+			transform: true,
+			whitelist: true,
+			forbidNonWhitelisted: true,
+			exceptionFactory: errors => {
+				const formatted = errors.map(err => ({
+					property: err.property,
+					constraints: err.constraints,
+					children: err.children
+				}))
+				return new BadRequestException({
+					message: 'Validation failed',
+					errors: formatted
+				})
+			}
+		})
+	)
 	@HttpCode(201)
 	@Auth()
 	@Roles('ADMIN', 'CONTENT_MANAGER')
@@ -172,7 +189,66 @@ export class ProductController {
 		return this.productService.createProduct(req.storeId, userId, dto, lang)
 	}
 
-	@UsePipes(new ValidationPipe({ transform: true }))
+	@UsePipes(
+		new ValidationPipe({
+			transform: true,
+			whitelist: true,
+			forbidNonWhitelisted: true,
+			exceptionFactory: errors => {
+				const formatted = errors.map(err => ({
+					property: err.property,
+					constraints: err.constraints,
+					children: err.children
+				}))
+				return new BadRequestException({
+					message: 'Validation failed',
+					errors: formatted
+				})
+			}
+		})
+	)
+	@HttpCode(201)
+	@Auth()
+	@Roles('ADMIN', 'CONTENT_MANAGER')
+	@Post('dublicate/:productSlug')
+	@UseInterceptors(SlugInterceptor)
+	@CreateSlugs({ entityType: SlugEntityType.PRODUCT })
+	async duplicate(
+		@Req() req: StoreRequest,
+		@CurrentUser('id') userId: string,
+		@SlugEntity({
+			entityType: SlugEntityType.PRODUCT,
+			param: 'productSlug'
+		})
+		productId: string,
+		@Lang() lang: string
+	) {
+		return this.productService.duplicateProduct(
+			req.storeId,
+			userId,
+			productId,
+			lang
+		)
+	}
+
+	@UsePipes(
+		new ValidationPipe({
+			transform: true,
+			whitelist: true,
+			forbidNonWhitelisted: true,
+			exceptionFactory: errors => {
+				const formatted = errors.map(err => ({
+					property: err.property,
+					constraints: err.constraints,
+					children: err.children
+				}))
+				return new BadRequestException({
+					message: 'Validation failed',
+					errors: formatted
+				})
+			}
+		})
+	)
 	@HttpCode(201)
 	@Auth()
 	@Put(':productSlug')

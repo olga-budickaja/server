@@ -21,5 +21,9 @@ export const productAdminInclude = {
 	reviews: true,
 	relatedFrom: {
 		select: { relatedId: true }
-	}
+	},
+	relatedTo: {
+		select: { relatedId: true }
+	},
+	productGroup: true
 } satisfies Prisma.ProductInclude

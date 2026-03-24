@@ -106,6 +106,10 @@ export class SlugService {
 		const redisKey = `slug:${storeId}:${entityType}:${slug}`
 		let entityId = await this.redis.get(redisKey)
 
+		console.log('slug: ', slug)
+		console.log('storeId: ', storeId)
+		console.log('entityType: ', entityType)
+
 		if (!entityId) {
 			const record = await this.prisma.slugCache.findFirst({
 				where: {

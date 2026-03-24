@@ -5,10 +5,8 @@ import {
 	NestInterceptor
 } from '@nestjs/common'
 import { Reflector } from '@nestjs/core'
-import { Request } from 'express'
 import { mergeMap, Observable } from 'rxjs'
 import { SlugEntityType } from 'src/generated/prisma/enums'
-import { PrismaService } from 'src/libs/prisma/prisma.service'
 import { StoreRequest } from 'src/store/types/request-store.type'
 
 import {
@@ -22,7 +20,6 @@ import { SlugRequestBody, SlugTranslationInput } from '../types/slug-body.type'
 export class SlugInterceptor implements NestInterceptor {
 	constructor(
 		private reflector: Reflector,
-		private prisma: PrismaService,
 		private slugService: SlugService
 	) {}
 

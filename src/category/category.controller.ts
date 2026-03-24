@@ -31,30 +31,9 @@ import { ReorderCategoryDto } from './dto/reorder-category.dto'
 export class CategoryController {
 	constructor(private readonly categoryService: CategoryService) {}
 
-	@Auth()
-	@Roles('ADMIN', 'CONTENT_MANAGER')
-	@Get('all')
-	async getAllCategoriesForAdmin(
-		@Req() req: StoreRequest,
-		@CurrentUser('id') userId: string,
-		@Lang() lang: string
-	) {
-		return await this.categoryService.getAllCategoriesForAdmin(
-			req.storeId,
-			userId,
-			lang
-		)
-	}
-
 	@Get()
-	async getAllCategoriesForFrontend(
-		@Req() req: StoreRequest,
-		@Lang() lang: string
-	) {
-		return await this.categoryService.getAllCategoriesForFrontend(
-			req.storeId,
-			lang
-		)
+	async getAllCategories(@Req() req: StoreRequest, @Lang() lang: string) {
+		return await this.categoryService.getAllCategories(req.storeId, lang)
 	}
 
 	@Auth()
@@ -78,7 +57,6 @@ export class CategoryController {
 		)
 	}
 
-	@Auth()
 	@Get(':categorySlug')
 	async getByIdForFrontend(
 		@Req() req: StoreRequest,

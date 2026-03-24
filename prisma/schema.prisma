@@ -225,7 +225,7 @@ model SlugCache {
   entityType SlugEntityType
   entityId   String
 
-  createdAt DateTime  @default(now())
+  createdAt DateTime @default(now())
 
   @@unique([storeId, slug, language])
   @@index([storeId, entityType, entityId, language])
@@ -597,6 +597,7 @@ model ExchangeRate {
 
 model Media {
   id           String             @id @default(cuid())
+  storeId      String?            @map("store_id")
   objectId     String             @map("object_id")
   objectType   ObjectType         @map("object_type")
   kind         MediaKind          @default(IMAGE)
@@ -610,6 +611,11 @@ model Media {
   microdata    MediaMicrodata[]
   translations MediaTranslation[]
 
+  @@index([storeId])
+  @@index([objectType])
+  @@index([objectId])
+  @@index([type])
+  @@index([createdAt])
   @@map("media")
 }
 

@@ -4,10 +4,12 @@ import {
 	Injectable,
 	NotFoundException
 } from '@nestjs/common'
+import { Prisma } from 'src/generated/prisma/client'
 import {
 	MediaKind,
 	MediaType,
 	MicrodataType,
+	ObjectType,
 	VideoType
 } from 'src/generated/prisma/enums'
 import { MessagesService } from 'src/languages/messages/messages.service'
@@ -15,8 +17,12 @@ import { mapLanguage } from 'src/languages/utils/map-language.util'
 import { CloudinaryService } from 'src/libs/cloudinary/cloudinary.service'
 import { PrismaService } from 'src/libs/prisma/prisma.service'
 
+import { GetMediaDto } from './dto/get-media.dto'
 import { ReorderMediaDto } from './dto/reorder-media.dto'
 import { UploadMediaDto } from './dto/upload-media.dto'
+import { MediaSearchResult } from './types/media-search-result.type'
+import { buildScoreMap } from './utils/build-scope-maps.util'
+import { mapToSlugEntityType } from './utils/type-map.util'
 
 @Injectable()
 export class MediaService {
@@ -25,6 +31,16 @@ export class MediaService {
 		private readonly cloudinary: CloudinaryService,
 		private readonly messageService: MessagesService
 	) {}
+
+	async getAllMedia(storeId: string, dto: GetMediaDto) {
+		const { searchTerm } = dto
+
+		if (searchTerm) {
+			return this.getAllMediaAdvanced(storeId, dto)
+		}
+
+		return this.getAllMediaSimple(storeId, dto)
+	}
 
 	async findById(mediaId: string, lang: string) {
 		const media = await this.prisma.media.findUnique({
@@ -290,6 +306,167 @@ export class MediaService {
 				)
 			)
 		})
+	}
+
+	private async getAllMediaSimple(storeId: string, dto: GetMediaDto) {
+		const { objectType, type, page = 1, limit = 20 } = dto
+
+		const skip = (page - 1) * limit
+
+		const where: Prisma.MediaWhereInput = {
+			storeId,
+			...(objectType && { objectType }),
+			...(type && { type })
+		}
+
+		const [items, total] = await this.prisma.$transaction([
+			this.prisma.media.findMany({
+				where,
+				orderBy: [{ order: 'asc' }, { createdAt: 'desc' }],
+				skip,
+				take: limit
+			}),
+			this.prisma.media.count({ where })
+		])
+
+		return {
+			data: items,
+			meta: {
+				total,
+				page,
+				limit,
+				pages: Math.ceil(total / limit)
+			}
+		}
+	}
+
+	private async getAllMediaAdvanced(storeId: string, dto: GetMediaDto) {
+		const { searchTerm, objectType, type, page = 1, limit = 20 } = dto
+		const skip = (page - 1) * limit
+
+		let scoreMap = new Map<string, number>()
+
+		if (searchTerm) {
+			const { slugIds, titleIds, mediaIds } =
+				await this.searchMediaAdvanced(storeId, searchTerm, objectType)
+
+			scoreMap = buildScoreMap({ slugIds, titleIds, mediaIds })
+		}
+
+		const ids = Array.from(scoreMap.keys()).slice(0, 500)
+
+		const items = await this.prisma.media.findMany({
+			where: {
+				storeId,
+				...(objectType && { objectType }),
+				...(type && { type }),
+				...(ids.length && {
+					objectId: { in: ids }
+				})
+			}
+		})
+
+		const enriched: MediaSearchResult[] = items.map(item => ({
+			...item,
+			score: scoreMap.get(item.objectId) || 0
+		}))
+
+		enriched.sort((a, b) => b.score - a.score)
+
+		const paginated = enriched.slice(skip, skip + limit)
+
+		return {
+			data: paginated,
+			meta: {
+				total: enriched.length,
+				page,
+				limit,
+				pages: Math.ceil(enriched.length / limit)
+			}
+		}
+	}
+
+	private async searchMediaAdvanced(
+		storeId: string,
+		searchTerm: string,
+		objectType?: ObjectType
+	) {
+		const slugEntityType = mapToSlugEntityType(objectType)
+
+		const slugMatches = slugEntityType
+			? await this.prisma.slugCache.findMany({
+					where: {
+						storeId,
+						entityType: slugEntityType,
+						slug: {
+							contains: searchTerm,
+							mode: 'insensitive'
+						}
+					},
+					select: { entityId: true }
+				})
+			: []
+
+		let titleMatches: { id: string }[] = []
+
+		if (objectType === ObjectType.PRODUCT) {
+			titleMatches = await this.prisma.product.findMany({
+				where: {
+					translations: {
+						some: {
+							title: {
+								contains: searchTerm,
+								mode: 'insensitive'
+							}
+						}
+					}
+				},
+				select: { id: true }
+			})
+		}
+
+		if (objectType === ObjectType.CATEGORY) {
+			titleMatches = await this.prisma.category.findMany({
+				where: {
+					translations: {
+						some: {
+							title: {
+								contains: searchTerm,
+								mode: 'insensitive'
+							}
+						}
+					}
+				},
+				select: { id: true }
+			})
+		}
+
+		const mediaMatches = await this.prisma.media.findMany({
+			where: {
+				storeId,
+				OR: [
+					{
+						url: {
+							contains: searchTerm,
+							mode: 'insensitive'
+						}
+					},
+					{
+						publicId: {
+							contains: searchTerm,
+							mode: 'insensitive'
+						}
+					}
+				]
+			},
+			select: { objectId: true }
+		})
+
+		return {
+			slugIds: slugMatches.map(s => s.entityId),
+			titleIds: titleMatches.map(t => t.id),
+			mediaIds: mediaMatches.map(m => m.objectId)
+		}
 	}
 
 	private async uploadToCloudinary(

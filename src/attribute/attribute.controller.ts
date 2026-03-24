@@ -59,7 +59,7 @@ export class AttributeController {
 	}
 
 	@Auth()
-	@Get('by-id/:attributeSlug')
+	@Get(':attributeSlug')
 	@Roles('ADMIN', 'CONTENT_MANAGER')
 	async getById(
 		@Req() req: StoreRequest,

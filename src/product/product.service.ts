@@ -8,6 +8,7 @@ import {
 	BundleItem,
 	Media,
 	Prisma,
+	ProductAttribute,
 	type ProductTranslation,
 	type Promotion,
 	type PromotionAction
@@ -17,7 +18,9 @@ import { MessagesService } from 'src/languages/messages/messages.service'
 import { mapLanguage } from 'src/languages/utils/map-language.util'
 import { PrismaService } from 'src/libs/prisma/prisma.service'
 import { MediaService } from 'src/media/media.service'
+import { SlugService } from 'src/slug/slug.service'
 import { StoreService } from 'src/store/store.service'
+import { removeUndefined } from 'src/utils/remove-undefined.util'
 
 import {
 	CreateProductDto,
@@ -25,7 +28,8 @@ import {
 	ProductPriceDto,
 	ProductTranslationDto,
 	ProductVariantDto,
-	UpdateProductDto
+	UpdateProductDto,
+	UpdateProductVariantDto
 } from './dto/create-product.dto'
 import { ReorderProductDto } from './dto/reorder-product.dto'
 import { productAdminInclude } from './includes/product-admin.include'
@@ -35,7 +39,8 @@ import {
 	ProductCatalogPayload,
 	ProductCatalogWithPromotions,
 	ProductPayload,
-	ProductVariantPayload
+	ProductVariantPayload,
+	ProductVariantWithAttribute
 } from './types/includes.type'
 import { SortBy } from './types/sorts.type'
 import { calculatePriceWithPromotions } from './utils/calculate-price-with-promotion'
@@ -47,6 +52,7 @@ export class ProductService {
 		private readonly messageService: MessagesService,
 		private readonly mediaService: MediaService,
 		private readonly storeService: StoreService,
+		private readonly slugService: SlugService,
 		private readonly breadcrimbService: BreadcrumbService
 	) {}
 
@@ -63,7 +69,7 @@ export class ProductService {
 			storeId,
 			...this.getSearchTermFilter(searchTerm)
 		}
-		await this.searchProducts(
+		return await this.searchProducts(
 			where,
 			storeId,
 			lang,
@@ -91,7 +97,7 @@ export class ProductService {
 			...this.getSearchTermFilter(searchTerm)
 		}
 
-		await this.searchProducts(
+		return await this.searchProducts(
 			where,
 			storeId,
 			lang,
@@ -135,7 +141,7 @@ export class ProductService {
 			...this.getSearchTermFilter(searchTerm)
 		}
 
-		await this.searchProducts(
+		return await this.searchProducts(
 			where,
 			storeId,
 			lang,
@@ -333,13 +339,26 @@ export class ProductService {
 			...productData
 		} = dto
 		const product = await this.prisma.product.create({
-			data: { storeId, ...productData },
+			data: {
+				storeId,
+				translations: translations
+					? {
+							create: translations.map(t => ({
+								storeId,
+								language: t.language,
+								title: t.title,
+								description: t.description
+							}))
+						}
+					: undefined,
+				...productData
+			},
 			include: { translations: true, productVariants: true }
 		})
 
-		await this.upsertTranslations(product.id, storeId, translations)
 		if (attributes) await this.upsertAttributes(product.id, attributes)
-		if (variants) await this.handleVariants(storeId, product.id, variants)
+		if (variants)
+			await this.handleVariantsCreate(storeId, product.id, variants)
 		if (groupId) await this.handleProductGroup(storeId, product.id, groupId)
 		if (relatedProductIds)
 			await this.handleRelatedProducts(product.id, relatedProductIds)
@@ -366,6 +385,15 @@ export class ProductService {
 			...productData
 		} = dto
 
+		const cleanData = removeUndefined(productData)
+
+		if (Object.keys(cleanData).length) {
+			await this.prisma.product.update({
+				where: { id: productId },
+				data: cleanData
+			})
+		}
+
 		if (Object.keys(productData).length) {
 			await this.prisma.product.update({
 				where: { id: productId },
@@ -377,22 +405,33 @@ export class ProductService {
 			await this.upsertTranslations(productId, storeId, translations)
 		if (attributes) await this.upsertAttributes(productId, attributes)
 		if (variants) {
-			await this.handleVariants(storeId, productId, variants)
-
 			for (const v of variants) {
-				if (v.prices?.length) {
-					await this.upsertPricesBulk(
-						v.variantId,
+				if (!v.variantId) {
+					await this.handleVariantsCreate(
 						storeId,
 						productId,
-						v.prices
+						variants
 					)
-				}
-				if (v.attributes?.length) {
-					await this.upsertVariantAttributes(
-						v.variantId,
-						v.attributes
+				} else {
+					await this.handleVariantsUpdate(
+						storeId,
+						productId,
+						variants
 					)
+					if (v.prices?.length) {
+						await this.upsertPricesBulk(
+							v.variantId,
+							storeId,
+							productId,
+							v.prices
+						)
+					}
+					if (v.attributes?.length) {
+						await this.upsertVariantAttributes(
+							v.variantId,
+							v.attributes
+						)
+					}
 				}
 			}
 		}
@@ -409,6 +448,85 @@ export class ProductService {
 				relatedTo: true
 			}
 		})
+	}
+
+	async duplicateProduct(
+		storeId: string,
+		userId: string,
+		productId: string,
+		lang: string
+	) {
+		const product = await this.getByIdForAdmin(
+			productId,
+			storeId,
+			userId,
+			lang
+		)
+
+		if (!product) {
+			throw new NotFoundException(
+				this.messageService.notFound('product', lang)
+			)
+		}
+
+		const mapVariant = (
+			v: ProductVariantWithAttribute
+		): ProductVariantDto => ({
+			stock: v.stock ?? undefined,
+			attributes: v.attributes?.map((a: ProductAttribute) => ({
+				attributeId: a.attributeId ?? undefined,
+				attributeValueId: a.attributeValueId ?? undefined,
+				valueText: a.valueText ?? undefined,
+				valueNumber: a.valueNumber ?? undefined,
+				valueBoolean: a.valueBoolean ?? undefined
+			})),
+			prices: v.prices?.map(p => ({
+				currencyId: p.currencyId,
+				type: p.type,
+				amount: Number(p.amount)
+			}))
+		})
+
+		const createDto: CreateProductDto = {
+			categoryId: product.categoryId ?? undefined,
+			groupId:
+				product.productGroupId ?? (undefined as string | undefined),
+			basePrice: product.basePrice
+				? Number(product.basePrice)
+				: undefined,
+			isActive: product.isActive,
+			isFeatured: product.isFeatured,
+			order: product.order ?? undefined,
+
+			translations: product.translations?.map(t => ({
+				language: t.language,
+				title: t.title + ' (Copy)',
+				description: t.description ?? undefined
+			})),
+
+			attributes: product.attributes?.map(a => ({
+				attributeId: a.attributeId,
+				attributeValueId: a.attributeValueId ?? undefined,
+				valueText: a.valueText ?? undefined,
+				valueNumber: a.valueNumber ?? undefined,
+				valueBoolean: a.valueBoolean ?? undefined
+			})),
+
+			variants: product.productVariants?.map(mapVariant),
+
+			relatedProductIds: product.relatedTo
+				?.map(r => r.relatedId)
+				.filter((id): id is string => !!id)
+		}
+
+		const newProduct = await this.createProduct(
+			storeId,
+			userId,
+			createDto,
+			lang
+		)
+
+		return newProduct
 	}
 
 	async reorder(
@@ -462,27 +580,16 @@ export class ProductService {
 			await this.mediaService.deleteByObjectId(productId)
 		}
 
+		await this.slugService.deleteSlugsForEntity(
+			storeId,
+			productId,
+			'PRODUCT'
+		)
+
 		return this.prisma.product.delete({
 			where: { id: productId }
 		})
 	}
-
-	// async validateStore(storeId: string, lang: string) {
-	// 	const store = await this.prisma.store.findUnique({
-	// 		where: { id: storeId },
-	// 		include: {
-	// 			staffs: true
-	// 		}
-	// 	})
-
-	// 	if (!store) {
-	// 		throw new NotFoundException(
-	// 			this.messageService.notFound('store', lang)
-	// 		)
-	// 	}
-
-	// 	return store
-	// }
 
 	private async searchProducts(
 		where: Prisma.ProductWhereInput,
@@ -582,23 +689,6 @@ export class ProductService {
 			}
 		}
 	}
-
-	// async validateStoreByCreateEdit(
-	// 	storeId: string,
-	// 	userId: string,
-	// 	lang: string
-	// ) {
-	// 	const store = await this.validateStore(storeId, lang)
-
-	// 	const isOwner = store.ownerId === userId
-	// 	const isStaff = store.staffs.some(staff => staff.userId === userId)
-
-	// 	if (!isOwner && !isStaff) {
-	// 		throw new NotFoundException(
-	// 			this.messageService.notFound('store', lang)
-	// 		)
-	// 	}
-	// }
 
 	private async validateProduct(
 		storeId: string,
@@ -921,7 +1011,7 @@ export class ProductService {
 		})
 	}
 
-	private async handleVariants(
+	private async handleVariantsCreate(
 		storeId: string,
 		productId: string,
 		variants: ProductVariantDto[]
@@ -929,27 +1019,58 @@ export class ProductService {
 		if (!variants?.length) return
 
 		await this.prisma.$transaction(async tx => {
-			const existingVariants = await tx.productVariant.findMany({
-				where: { productId },
-				select: { id: true }
-			})
-
-			if (existingVariants.length) {
-				const variantIds = existingVariants.map(v => v.id)
-				await tx.productVariantAttribute.deleteMany({
-					where: { productVariantId: { in: variantIds } }
-				})
-				await tx.productVariant.deleteMany({
-					where: { id: { in: variantIds } }
-				})
-			}
-
 			const createdVariants = await Promise.all(
 				variants.map(v =>
 					tx.productVariant.create({
-						data: { productId, stock: v.stock }
+						data: {
+							productId,
+							stock: v.stock ?? 0
+						}
 					})
 				)
+			)
+
+			const allAttributeIds = [
+				...new Set(
+					variants.flatMap(
+						v => v.attributes?.map(a => a.attributeId) ?? []
+					)
+				)
+			]
+
+			if (allAttributeIds.length) {
+				const existing = await tx.productAttribute.findMany({
+					where: {
+						productId,
+						attributeId: { in: allAttributeIds }
+					},
+					select: { attributeId: true }
+				})
+
+				const existingIds = new Set(existing.map(e => e.attributeId))
+
+				const toCreate = allAttributeIds
+					.filter(id => !existingIds.has(id))
+					.map(attributeId => ({
+						productId,
+						attributeId
+					}))
+
+				if (toCreate.length) {
+					await tx.productAttribute.createMany({
+						data: toCreate,
+						skipDuplicates: true
+					})
+				}
+			}
+
+			const productAttributes = await tx.productAttribute.findMany({
+				where: { productId },
+				select: { id: true, attributeId: true }
+			})
+
+			const attrMap = new Map(
+				productAttributes.map(a => [a.attributeId, a.id])
 			)
 
 			const variantAttrs: Prisma.ProductVariantAttributeCreateManyInput[] =
@@ -961,32 +1082,22 @@ export class ProductService {
 
 				if (!v.attributes?.length) continue
 
-				const existingAttributeIds = await tx.attribute
-					.findMany({
-						where: {
-							id: { in: v.attributes.map(a => a.attributeId) }
-						},
-						select: { id: true }
-					})
-					.then(res => res.map(a => a.id))
+				for (const attr of v.attributes) {
+					const productAttrId = attrMap.get(attr.attributeId)
+					if (!productAttrId || !attr.attributeValueId) continue
 
-				v.attributes.forEach(attr => {
-					if (
-						existingAttributeIds.includes(attr.attributeId) &&
-						attr.attributeValueId
-					) {
-						variantAttrs.push({
-							productVariantId: variant.id,
-							productAttributeId: attr.attributeId,
-							attributeValueId: attr.attributeValueId
-						})
-					}
-				})
+					variantAttrs.push({
+						productVariantId: variant.id,
+						productAttributeId: productAttrId,
+						attributeValueId: attr.attributeValueId
+					})
+				}
 			}
 
 			if (variantAttrs.length) {
 				await tx.productVariantAttribute.createMany({
-					data: variantAttrs
+					data: variantAttrs,
+					skipDuplicates: true
 				})
 			}
 
@@ -998,18 +1109,90 @@ export class ProductService {
 
 				if (!v.prices?.length) continue
 
-				v.prices.forEach(p => {
+				for (const p of v.prices) {
 					priceRecords.push({
 						variantId: variant.id,
 						currencyId: p.currencyId,
 						amount: p.amount,
 						storeId
 					})
-				})
+				}
 			}
 
 			if (priceRecords.length) {
 				await tx.productPrice.createMany({ data: priceRecords })
+			}
+		})
+	}
+
+	private async handleVariantsUpdate(
+		storeId: string,
+		productId: string,
+		variants: UpdateProductVariantDto[]
+	) {
+		if (!variants?.length) return
+
+		await this.prisma.$transaction(async tx => {
+			const existingVariants = await tx.productVariant.findMany({
+				where: { productId }
+			})
+
+			const incomingIds = new Set(variants.map(v => v.variantId))
+
+			const toDelete = existingVariants.filter(
+				v => !incomingIds.has(v.id)
+			)
+
+			if (toDelete.length) {
+				const ids = toDelete.map(v => v.id)
+
+				await tx.productVariantAttribute.deleteMany({
+					where: { productVariantId: { in: ids } }
+				})
+
+				await tx.productPrice.deleteMany({
+					where: { variantId: { in: ids } }
+				})
+
+				await tx.productVariant.deleteMany({
+					where: { id: { in: ids } }
+				})
+			}
+
+			for (const v of variants) {
+				await tx.productVariant.update({
+					where: { id: v.variantId },
+					data: {
+						stock: v.stock ?? 0
+					}
+				})
+			}
+
+			for (const v of variants) {
+				if (!v.attributes?.length) continue
+
+				await tx.productVariantAttribute.deleteMany({
+					where: { productVariantId: v.variantId }
+				})
+
+				if (v.variantId?.length) {
+					await this.upsertVariantAttributes(
+						v.variantId,
+						v.attributes
+					)
+				}
+			}
+
+			for (const v of variants) {
+				if (!v.prices?.length) continue
+				if (!v.variantId?.length) continue
+
+				await this.upsertPricesBulk(
+					v.variantId,
+					storeId,
+					productId,
+					v.prices
+				)
 			}
 		})
 	}
