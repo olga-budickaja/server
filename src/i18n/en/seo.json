@@ -1,0 +1,37 @@
+{
+	"product": {
+		"buy": "Buy",
+		"online": "Online",
+		"desc": "Order online with fast delivery."
+	},
+	"collection": {
+		"browse": "Browse",
+		"online": "Online",
+		"desc": "Check out our collection of top products."
+	},
+	"web": {
+		"welcome": "Welcome to our site",
+		"desc": "Explore our website for amazing offers."
+	},
+	"itemList": {
+		"browse": "Browse items",
+		"desc": "Check out the list of items available."
+	},
+	"store": {
+		"welcome": "Welcome to our store",
+		"desc": "Explore our store for top products and offers."
+	},
+	"brand": {
+		"browse": "Browse brand products",
+		"desc": "Discover products from your favorite brand."
+	},
+	"article": {
+		"desc": "Read our article for useful insights."
+	},
+	"blog-posting": {
+		"desc": "Check out our latest blog posts."
+	},
+	"event": {
+		"desc": "Discover upcoming events and activities."
+	}
+}

@@ -21,6 +21,8 @@
     "test:e2e": "jest --config ./test/jest-e2e.json"
   },
   "dependencies": {
+    "@google/generative-ai": "^0.24.1",
+    "@litejs/xlsx": "^26.1.1",
     "@nestjs-modules/mailer": "^2.0.2",
     "@nestjs/common": "^11.0.1",
     "@nestjs/config": "^4.0.3",
@@ -58,7 +60,8 @@
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
     "streamifier": "^0.1.1",
-    "transliteration": "^2.6.1"
+    "transliteration": "^2.6.1",
+    "xlsx": "^0.18.5"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.2.0",
@@ -67,6 +70,7 @@
     "@nestjs/schematics": "^11.0.0",
     "@nestjs/testing": "^11.0.1",
     "@trivago/prettier-plugin-sort-imports": "^6.0.2",
+    "@types/": "litejs/xlsx",
     "@types/cookie-parser": "^1.4.10",
     "@types/express": "^5.0.0",
     "@types/fs-extra": "^11.0.4",
@@ -79,6 +83,7 @@
     "@types/react": "^19.2.14",
     "@types/streamifier": "^0.1.2",
     "@types/supertest": "^6.0.2",
+    "@types/xlsx": "^0.0.36",
     "eslint": "^9.18.0",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-prettier": "^5.2.2",

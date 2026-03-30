@@ -19,6 +19,7 @@ import { LanguageModule } from './languages/language.module'
 import { MessagesModule } from './languages/messages/messages.module'
 import { CloudinaryModule } from './libs/cloudinary/cloudinary.module'
 import { CronModule } from './libs/cron/cron.module'
+import { GeminiModule } from './libs/gemini/gemini.module'
 import { MailModule } from './libs/mail/mail.module'
 import { PrismaMiddleware } from './libs/prisma/middlewares/prisma.middleware'
 import { PrismaModule } from './libs/prisma/prisma.module'
@@ -27,6 +28,7 @@ import { MediaModule } from './media/media.module'
 import { CartModule } from './order/cart/cart.module'
 import { OrderModule } from './order/order.module'
 import { ProductGroupModule } from './product/product-group/product-group.module'
+import { ProductImportModule } from './product/product-import/product-import.module'
 import { ProductPromotionModule } from './product/product-promotion/product-promotion.module'
 import { PromotionEngineModule } from './product/product-promotion/promotion-engine/promotion-engine.module'
 import { ProductModule } from './product/product.module'
@@ -51,6 +53,7 @@ import { UserModule } from './user/user.module'
 		VerificationModule,
 		UserModule,
 		ColorModule,
+		GeminiModule,
 		CategoryModule,
 		StoreModule,
 		OrderModule,
@@ -70,6 +73,7 @@ import { UserModule } from './user/user.module'
 		RecoveryModule,
 		CronModule,
 		ProductPromotionModule,
+		ProductImportModule,
 		ProductGroupModule,
 		AttributeModule,
 		PromotionEngineModule,

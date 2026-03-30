@@ -339,5 +339,7 @@ export class StoreService {
 				this.messageService.notFound('store', lang)
 			)
 		}
+
+		return store
 	}
 }

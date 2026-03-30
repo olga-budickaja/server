@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common'
 import { I18nService } from 'nestjs-i18n'
+import { SeoSchemaType } from 'src/seo/types/seo-schema.enum'
+import { SeoText } from 'src/seo/types/seo.type'
 
 import { GrammaticalCase } from '../types/grammatica.type'
 import { ResourceType } from '../types/language.type'
@@ -45,6 +47,45 @@ export class MessagesService {
 
 	uploadError(resource: string, lang: string) {
 		return this.i18n.translate(`upload.errors.${resource}`, { lang })
+	}
+
+	generateSeo(type: SeoSchemaType, lang: string): SeoText {
+		const mapping: Record<SeoSchemaType, string> = {
+			[SeoSchemaType.PRODUCT]: 'product',
+			[SeoSchemaType.COLLECTION_PAGE]: 'collection',
+			[SeoSchemaType.WEB_PAGE]: 'web',
+			[SeoSchemaType.ITEM_LIST]: 'itemList',
+			[SeoSchemaType.STORE]: 'store',
+			[SeoSchemaType.BRAND]: 'brand',
+			[SeoSchemaType.ARTICLE]: 'article',
+			[SeoSchemaType.BLOG_POSTING]: 'blogPosting',
+			[SeoSchemaType.FAQ_PAGE]: 'FAQPage',
+			[SeoSchemaType.CONTACT_PAGE]: 'ContactPage',
+			[SeoSchemaType.ABOUT_PAGE]: 'AboutPage',
+			[SeoSchemaType.SEARCH_RESULTS]: 'SearchResultsPage'
+		}
+
+		const key = mapping[type] ?? 'web'
+
+		const texts: SeoText = {
+			desc: this.i18n.translate(`seo.${key}.desc`, { lang }) || ''
+		}
+
+		const optionalFields: (keyof SeoText)[] = [
+			'buy',
+			'browse',
+			'online',
+			'welcome'
+		]
+
+		optionalFields.forEach(field => {
+			const value = this.i18n.translate(`seo.${key}.${field}`, { lang })
+			if (value) {
+				texts[field] = value
+			}
+		})
+
+		return texts
 	}
 
 	conflict(resource: string, lang: string) {
