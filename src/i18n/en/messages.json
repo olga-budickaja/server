@@ -16,7 +16,8 @@
 		"currency": "Such currency not found or access denied",
 		"staffs": "User IDs not provided or access denied",
 		"invalid-list": "Invalid list or access denied",
-		"pin": "Enter the code that was sent to your email mail"
+		"pin": "Enter the code that was sent to your email mail",
+		"translations": "At least one translation is required"
 	},
 	"invalid_token": {
 		"access": "Invalid access token",

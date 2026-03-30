@@ -311,7 +311,8 @@ export class StoreService {
 		const store = await this.prisma.store.findUnique({
 			where: { id: storeId },
 			include: {
-				staffs: true
+				staffs: true,
+				translations: true
 			}
 		})
 

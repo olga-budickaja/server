@@ -1,6 +1,37 @@
-import { IsEnum, IsOptional, IsString, IsUrl, MaxLength } from 'class-validator'
+import { Type } from 'class-transformer'
+import {
+	IsArray,
+	IsBoolean,
+	IsEnum,
+	IsIn,
+	IsNumber,
+	IsOptional,
+	IsString,
+	IsUrl,
+	Max,
+	MaxLength,
+	Min,
+	ValidateNested
+} from 'class-validator'
 import { i18nValidationMessage } from 'nestjs-i18n'
 import { EnumLanguage } from 'src/generated/prisma/enums'
+
+export class TranslationDto {
+	@IsEnum(EnumLanguage)
+	language: EnumLanguage
+
+	@IsOptional()
+	@IsString()
+	title?: string
+
+	@IsOptional()
+	@IsString()
+	name?: string
+
+	@IsOptional()
+	@IsString()
+	description?: string
+}
 
 export class JsonLdDto {
 	@IsString()
@@ -28,6 +59,12 @@ export class JsonLdDto {
 export class SeoDto {
 	@IsEnum(EnumLanguage)
 	language: EnumLanguage = EnumLanguage.EN
+
+	@IsOptional()
+	@IsArray()
+	@ValidateNested({ each: true })
+	@Type(() => TranslationDto)
+	translations?: TranslationDto[]
 
 	@IsOptional()
 	@IsString()
@@ -81,4 +118,19 @@ export class SeoDto {
 
 	@IsOptional()
 	jsonLd?: JsonLdDto
+
+	@IsOptional()
+	@IsNumber()
+	@Min(0)
+	@Max(1)
+	sitemapPriority?: number
+
+	@IsOptional()
+	@IsString()
+	@IsIn(['always', 'hourly', 'daily', 'weekly', 'monthly', 'yearly', 'never'])
+	sitemapChangefreq?: string
+
+	@IsOptional()
+	@IsBoolean()
+	noindex?: boolean
 }

@@ -128,6 +128,30 @@ model StoreTranslation {
   @@map("store_translations")
 }
 
+model Seo {
+  id                String         @id @default(cuid())
+  entityId          String         @map("entity_id")
+  entityType        SlugEntityType @map("entity_type")
+  language          String
+  metaTitle         String?        @map("meta_title")
+  metaDescription   String?        @map("meta_description")
+  keywords          String?
+  ogTitle           String?        @map("og_title")
+  ogDescription     String?        @map("og_description")
+  ogImage           String?        @map("og_image")
+  canonical         String?
+  robots            String?
+  jsonLd            Json?          @map("json_ld")
+  sitemapPriority   Float?         @map("sitemap_priority")
+  sitemapChangefreq String?        @map("sitemap_changefreq")
+  noindex           Boolean?       @map("noindex")
+  createdAt         DateTime       @default(now()) @map("created_at")
+  updatedAt         DateTime       @updatedAt @map("updated_at")
+
+  @@unique([entityId, entityType, language])
+  @@map("seos")
+}
+
 model StoreSeo {
   id       String       @id @default(uuid())
   language EnumLanguage
@@ -783,6 +807,7 @@ enum SlugEntityType {
   PROMOTION
   BRAND
   BLOG_POST
+  SEARCH
 }
 
 enum AttributeType {

@@ -1,100 +1,29 @@
-import {
-	ConflictException,
-	Injectable,
-	NotFoundException
-} from '@nestjs/common'
-import { MessagesService } from 'src/languages/messages/messages.service'
-import { mapLanguage } from 'src/languages/utils/map-language.util'
-import { PrismaService } from 'src/libs/prisma/prisma.service'
-import { StoreService } from 'src/store/store.service'
+import { Injectable } from '@nestjs/common'
+import { SlugEntityType } from 'src/generated/prisma/enums'
 
 import { SeoDto } from '../dto/seo.dto'
+import { SeoService } from '../seo.service'
+import { SeoSchemaType } from '../types/seo-schema.enum'
 
 @Injectable()
 export class CategorySeoService {
-	constructor(
-		private readonly prisma: PrismaService,
-		private readonly messageService: MessagesService,
-		private readonly storeService: StoreService
-	) {}
+	constructor(private readonly seoService: SeoService) {}
 
-	async getByCategoryId(
+	create(
 		storeId: string,
 		categoryId: string,
-		lang: string = 'en'
-	) {
-		await this.storeService.validateStore(storeId, lang)
-
-		return this.prisma.categorySeo.findMany({
-			where: { categoryId, language: mapLanguage(lang) }
-		})
-	}
-
-	async getById(storeId: string, id: string, lang: string = 'en') {
-		await this.storeService.validateStore(storeId, lang)
-
-		const seo = await this.prisma.categorySeo.findUnique({
-			where: {
-				id
-			}
-		})
-
-		if (!seo) {
-			throw new NotFoundException(
-				this.messageService.notFound('seo', lang)
-			)
-		}
-
-		return seo
-	}
-
-	async create(
-		storeId: string,
 		userId: string,
-		categoryId: string,
 		dto: SeoDto,
 		lang: string = 'en'
 	) {
-		await this.storeService.validateStoreByCreateEdit(storeId, userId, lang)
-
-		const exists = await this.prisma.categorySeo.findFirst({
-			where: { categoryId, language: dto.language }
-		})
-
-		if (exists) {
-			throw new ConflictException(
-				this.messageService.alreadyExists('seo', lang)
-			)
-		}
-
-		return this.prisma.categorySeo.create({
-			data: {
-				...dto,
-				jsonLd: dto.jsonLd ? { ...dto.jsonLd } : undefined,
-				categoryId
-			}
-		})
-	}
-
-	async update(
-		storeId: string,
-		id: string,
-		dto: SeoDto,
-		lang: string = 'en'
-	) {
-		await this.getById(storeId, id, lang)
-
-		return this.prisma.categorySeo.update({
-			where: { id },
-			data: {
-				...dto,
-				jsonLd: dto.jsonLd ? { ...dto.jsonLd } : undefined
-			}
-		})
-	}
-
-	async delete(storeId: string, id: string, lang: string = 'en') {
-		await this.getById(storeId, id, lang)
-		return this.prisma.categorySeo.delete({ where: { id } })
+		return this.seoService.create(
+			storeId,
+			categoryId,
+			SlugEntityType.CATEGORY,
+			SeoSchemaType.COLLECTION_PAGE,
+			dto,
+			userId,
+			lang
+		)
 	}
 }

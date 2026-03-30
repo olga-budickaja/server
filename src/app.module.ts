@@ -35,6 +35,7 @@ import { ProductModule } from './product/product.module'
 import { ReviewModule } from './review/review.module'
 import { CategorySeoModule } from './seo/category-seo/category-seo.module'
 import { ProductSeoModule } from './seo/product-seo/product-seo.module'
+import { SeoModule } from './seo/seo.module'
 import { StoreSeoModule } from './seo/store-seo/store-seo.module'
 import { SlugResolverMiddleware } from './slug/middlewares/slug-resolver.middleware'
 import { SlugModule } from './slug/slug.module'
@@ -78,7 +79,8 @@ import { UserModule } from './user/user.module'
 		AttributeModule,
 		PromotionEngineModule,
 		CartModule,
-		SlugModule
+		SlugModule,
+		SeoModule
 	]
 })
 export class AppModule implements NestModule {

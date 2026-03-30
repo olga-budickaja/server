@@ -1,16 +1,13 @@
 import { Module } from '@nestjs/common'
-import { MessagesService } from 'src/languages/messages/messages.service'
-import { GeminiModule } from 'src/libs/gemini/gemini.module'
-import { MediaModule } from 'src/media/media.module'
-import { StoreService } from 'src/store/store.service'
 
+import { SeoModule } from '../seo.module'
 import { ProductSeoController } from './product-seo.controller'
 import { ProductSeoService } from './product-seo.service'
 
 @Module({
-	imports: [MediaModule, GeminiModule],
+	imports: [SeoModule],
 	controllers: [ProductSeoController],
-	providers: [ProductSeoService, MessagesService, StoreService],
+	providers: [ProductSeoService],
 	exports: [ProductSeoService]
 })
 export class ProductSeoModule {}

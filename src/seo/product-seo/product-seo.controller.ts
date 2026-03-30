@@ -1,13 +1,9 @@
 import {
 	Body,
 	Controller,
-	Delete,
-	Get,
 	HttpCode,
 	HttpStatus,
-	Param,
 	Post,
-	Put,
 	Req,
 	UsePipes,
 	ValidationPipe
@@ -26,36 +22,6 @@ import { ProductSeoService } from './product-seo.service'
 @Controller(':storeSlug/product-seo')
 export class ProductSeoController {
 	constructor(private readonly productSeoService: ProductSeoService) {}
-
-	@Auth()
-	@Roles('ADMIN', 'CONTENT_MANAGER')
-	@Get(':productSlug')
-	async getByProductId(
-		@Req() req: StoreRequest,
-		@SlugEntity({
-			entityType: SlugEntityType.PRODUCT,
-			param: 'productSlug'
-		})
-		productId: string,
-		@Lang() lang: string
-	) {
-		return this.productSeoService.getByProductId(
-			req.storeId,
-			productId,
-			lang
-		)
-	}
-
-	@Auth()
-	@Roles('ADMIN', 'CONTENT_MANAGER')
-	@Get('by-id/:id')
-	async getById(
-		@Req() req: StoreRequest,
-		@Param('id') id: string,
-		@Lang() lang: string
-	) {
-		return this.productSeoService.getById(req.storeId, id, lang)
-	}
 
 	@UsePipes(new ValidationPipe())
 	@Auth()
@@ -80,30 +46,5 @@ export class ProductSeoController {
 			dto,
 			lang
 		)
-	}
-
-	@UsePipes(new ValidationPipe())
-	@Auth()
-	@Roles('ADMIN', 'CONTENT_MANAGER')
-	@Put(':id')
-	async update(
-		@Req() req: StoreRequest,
-		@Param('id') id: string,
-		@Body() dto: SeoDto,
-		@Lang() lang: string
-	) {
-		return this.productSeoService.update(req.storeId, id, dto, lang)
-	}
-
-	@Auth()
-	@Roles('ADMIN', 'CONTENT_MANAGER')
-	@Delete(':id')
-	@HttpCode(HttpStatus.NO_CONTENT)
-	async delete(
-		@Req() req: StoreRequest,
-		@Param('id') id: string,
-		@Lang() lang: string
-	) {
-		return this.productSeoService.delete(req.storeId, id, lang)
 	}
 }

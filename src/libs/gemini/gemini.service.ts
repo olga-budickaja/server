@@ -5,6 +5,7 @@ import { SeoDto } from 'src/seo/dto/seo.dto'
 import { SeoSchemaType } from 'src/seo/types/seo-schema.enum'
 
 import { GEMINI_MODEL } from './constants/gemini.constant'
+import { typeContext } from './constants/type-context.constant'
 
 @Injectable()
 export class GeminiService {
@@ -15,7 +16,6 @@ export class GeminiService {
 			configService.getOrThrow<string>('GEMINY_API_KEY')
 		)
 	}
-
 	async generateSeo(data: {
 		title?: string
 		description?: string
@@ -24,8 +24,17 @@ export class GeminiService {
 		url?: string
 		type?: SeoSchemaType
 	}): Promise<SeoDto | null> {
+		const cacheKey = JSON.stringify(data)
+
+		if (this.cache?.has(cacheKey)) {
+			return this.cache.get(cacheKey)!
+		}
+
+		const context =
+			typeContext[data.type ?? SeoSchemaType.WEB_PAGE] ?? 'website page'
+
 		const prompt = `
-		  Generate SEO metadata for a ${data.type} page.
+			Generate SEO metadata for a ${context}.
 
 			Language: ${data.language ?? 'en'}
 			Title: ${data.title ?? ''}
@@ -47,26 +56,41 @@ export class GeminiService {
 			}
 
 			Rules:
-			- metaTitle максимум 60 символів
-			- metaDescription максимум 160 символів
-			- keywords через кому
-			- jsonLd schema.org ${data.type}
-			- without explanations
-		`
+			- metaTitle max 60 characters
+			- metaDescription max 160 characters
+			- keywords comma separated
+			- jsonLd schema.org ${data.type ?? 'WebPage'}
+			- canonical must use URL if provided
+			- no explanations
+			`
 
 		const text = await this.generateText(prompt)
 
-		const parsed = this.safeJsonParse<SeoDto>(text)
-		if (parsed) return parsed
+		let parsed = this.safeJsonParse<SeoDto>(text)
 
-		const cleaned = text
-			.replace(/```json/g, '')
+		if (!parsed) {
+			const cleaned = text
+				.replace(/```json/g, '')
+				.replace(/```/g, '')
+				.trim()
 
-			.replace(/```/g, '')
-			.trim()
-		return this.safeJsonParse<SeoDto>(cleaned)
+			parsed = this.safeJsonParse<SeoDto>(cleaned)
+		}
+
+		if (!parsed) return null
+
+		if (!parsed.canonical && data.url) {
+			parsed.canonical = data.url
+		}
+
+		if (parsed.keywords && Array.isArray(parsed.keywords)) {
+			parsed.keywords = parsed.keywords.join(', ')
+		}
+
+		this.cache?.set(cacheKey, parsed)
+
+		return parsed
 	}
-
 	private async generateText(prompt: string) {
 		const model = this.genAI.getGenerativeModel({
 			model: GEMINI_MODEL
@@ -83,4 +107,6 @@ export class GeminiService {
 			return null
 		}
 	}
+
+	private cache = new Map<string, SeoDto>()
 }
