@@ -14,7 +14,7 @@ import {
 	ValidateNested
 } from 'class-validator'
 import { i18nValidationMessage } from 'nestjs-i18n'
-import { EnumLanguage } from 'src/generated/prisma/enums'
+import { EnumLanguage, SlugEntityType } from 'src/generated/prisma/enums'
 
 export class TranslationDto {
 	@IsEnum(EnumLanguage)
@@ -59,6 +59,9 @@ export class JsonLdDto {
 export class SeoDto {
 	@IsEnum(EnumLanguage)
 	language: EnumLanguage = EnumLanguage.EN
+
+	@IsEnum(SlugEntityType)
+	entityType: SlugEntityType = SlugEntityType.PAGE
 
 	@IsOptional()
 	@IsArray()

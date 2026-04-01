@@ -3,6 +3,7 @@ import {
 	Injectable,
 	NotFoundException
 } from '@nestjs/common'
+import { BreadcrumbService } from 'src/breadcrumb/breadcrumb.service'
 import { MessagesService } from 'src/languages/messages/messages.service'
 import { PrismaService } from 'src/libs/prisma/prisma.service'
 import { SlugService } from 'src/slug/slug.service'
@@ -23,6 +24,7 @@ export class AttributeService {
 	constructor(
 		private readonly prisma: PrismaService,
 		private readonly messageService: MessagesService,
+		private readonly breadcrimbService: BreadcrumbService,
 		private readonly slugService: SlugService
 	) {}
 
@@ -94,7 +96,11 @@ export class AttributeService {
 			)
 		}
 
-		return attribute
+		const seo = await this.prisma.seo.findMany({
+			where: { entityId: attribute.id, entityType: 'ATTRIBUTE' }
+		})
+
+		return { ...attribute, seo }
 	}
 
 	async create(

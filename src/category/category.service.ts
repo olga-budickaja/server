@@ -105,7 +105,11 @@ export class CategoryService {
 			}
 		})
 
-		return { ...category, medias }
+		const seo = await this.prisma.seo.findMany({
+			where: { entityId: category.id, entityType: 'CATEGORY' }
+		})
+
+		return { ...category, medias, seo }
 	}
 
 	async getByIdForFrontend(
@@ -147,10 +151,19 @@ export class CategoryService {
 			lang
 		)
 
+		const seo = await this.prisma.seo.findMany({
+			where: {
+				entityId: category.id,
+				entityType: 'CATEGORY',
+				language: mapLanguage(lang)
+			}
+		})
+
 		return {
 			...category,
 			breadcrumbs,
-			translation
+			translation,
+			seo
 		}
 	}
 

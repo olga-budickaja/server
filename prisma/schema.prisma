@@ -64,7 +64,6 @@ model Store {
   translations   StoreTranslation[]
   baseCurrency   Currency?          @relation(fields: [baseCurrencyId], references: [id], onDelete: Cascade)
   owner          User?              @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  seo            StoreSeo[]
   contact        Contact?
   attributes     Attribute[]
 
@@ -152,31 +151,6 @@ model Seo {
   @@map("seos")
 }
 
-model StoreSeo {
-  id       String       @id @default(uuid())
-  language EnumLanguage
-  storeId  String       @map("store_id")
-  store    Store        @relation(fields: [storeId], references: [id], onDelete: Cascade)
-
-  metaTitle       String? @db.VarChar(255)
-  metaDescription String? @db.VarChar(500)
-  keywords        String? @db.VarChar(500)
-
-  ogTitle       String? @db.VarChar(255)
-  ogDescription String? @db.VarChar(500)
-  ogImage       String? @db.VarChar(500)
-
-  canonical String? @db.VarChar(500)
-  robots    String? @db.VarChar(100)
-
-  jsonLd Json?
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt()
-
-  @@map("store_seo")
-}
-
 model StoreStaff {
   id        String   @id @default(cuid())
   storeId   String
@@ -206,7 +180,6 @@ model Product {
   relatedFrom          RelatedProduct[]     @relation("RelatedFrom")
   relatedTo            RelatedProduct[]     @relation("RelatedTo")
   reviews              Review[]
-  seo                  ProductSeo[]
   bundleItemsAsBundle  BundleItem[]         @relation("BundleToItems") // комплект → його товари
   bundleItemsAsProduct BundleItem[]         @relation("ProductInBundle") // товар → у яких комплектах він є
 
@@ -451,30 +424,6 @@ model PromotionTranslation {
   @@map("ptomotion_translations")
 }
 
-model PromotionSeo {
-  id          String       @id @default(uuid())
-  language    EnumLanguage
-  promotionId String       @map("object_id")
-
-  metaTitle       String? @db.VarChar(255)
-  metaDescription String? @db.VarChar(500)
-  keywords        String? @db.VarChar(500)
-
-  ogTitle       String? @db.VarChar(255)
-  ogDescription String? @db.VarChar(500)
-  ogImage       String? @db.VarChar(500)
-
-  canonical String? @db.VarChar(500)
-  robots    String? @db.VarChar(100)
-
-  jsonLd Json?
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt()
-
-  @@map("promotion_seo")
-}
-
 model PromotionCondition {
   id          String            @id @default(cuid())
   promotionId String            @map("promotion_id")
@@ -531,6 +480,135 @@ model RelatedProduct {
   @@map("related_products")
 }
 
+model Brand {
+  id             String             @id @default(cuid())
+  storeId        String?            @map("store_id")
+  priority       Int                @default(0)
+  isPublished    Boolean            @default(true) @map("is_published")
+  logo           String?
+  website        String?
+  country        String?
+  showOnHomepage Boolean            @default(false)
+  createdAt      DateTime           @default(now()) @map("created_at")
+  updatedAt      DateTime           @updatedAt() @map("updated_at")
+  translations   BrandTranslation[]
+
+  @@map("brands")
+}
+
+model BrandTranslation {
+  id          String       @id @default(cuid())
+  brandId     String       @map("brand_id")
+  storeId     String       @map("store_id")
+  language    EnumLanguage
+  title       String
+  description String?
+  brand       Brand        @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  createdAt   DateTime     @default(now()) @map("created_at")
+  updatedAt   DateTime     @updatedAt() @map("updated_at")
+
+  @@unique([brandId, language])
+  @@map("brand_translations")
+}
+
+model Blog {
+  id           String            @id @default(cuid())
+  storeId      String?           @map("store_id")
+  priority     Int               @default(0)
+  isPublished  Boolean           @default(true) @map("is_published")
+  publishedAt  DateTime?         @map("published_at")
+  readingTime  Int?
+  createdAt    DateTime          @default(now()) @map("created_at")
+  updatedAt    DateTime          @updatedAt() @map("updated_at")
+  translations BlogTranslation[]
+
+  @@map("blogs")
+}
+
+model BlogTranslation {
+  id          String       @id @default(cuid())
+  blogId      String       @map("blog_id")
+  storeId     String       @map("store_id")
+  language    EnumLanguage
+  author      String?
+  title       String
+  description String?
+  blog        Blog         @relation(fields: [blogId], references: [id], onDelete: Cascade)
+  createdAt   DateTime     @default(now()) @map("created_at")
+  updatedAt   DateTime     @updatedAt() @map("updated_at")
+
+  @@unique([blogId, language])
+  @@map("blog_translations")
+}
+
+model Page {
+  id            String            @id @default(cuid())
+  storeId       String?           @map("store_id")
+  priority      Int               @default(0)
+  isPublished   Boolean           @default(true) @map("is_published")
+  type          PageType
+  showInFooter  Boolean           @default(false)
+  showInHeader  Boolean           @default(false)
+  createdAt     DateTime          @default(now()) @map("created_at")
+  updatedAt     DateTime          @updatedAt() @map("updated_at")
+  translations  PageTranslation[]
+
+  @@map("pages")
+}
+
+model PageTranslation {
+  id          String       @id @default(cuid())
+  pageId      String       @map("page_id")
+  storeId     String       @map("store_id")
+  language    EnumLanguage
+  title       String
+  description String?
+  page        Page         @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  createdAt   DateTime     @default(now()) @map("created_at")
+  updatedAt   DateTime     @updatedAt() @map("updated_at")
+
+  @@unique([pageId, language])
+  @@map("page_translations")
+}
+
+model ContentBlock {
+  id           String                    @id @default(cuid())
+  storeId      String?                   @map("store_id")
+  objectId     String                    @map("object_id")
+  objectType   ObjectType                @map("object_type") // BRAND | PAGE | BLOG
+  type         BlockType                 @default(TEXT) // TEXT, IMAGE, VIDEO, BUTTON
+  order        Int?
+  layout       BlockLayout               @default(FULL)
+  mediaId      String?                   @map("media_id")
+  createdAt    DateTime                  @default(now()) @map("created_at")
+  updatedAt    DateTime                  @updatedAt() @map("updated_at")
+  translations ContentBlockTranslation[]
+  media        Media?                    @relation(fields: [mediaId], references: [id])
+  pageId       String?
+
+  @@index([storeId])
+  @@index([objectType, objectId])
+  @@map("content_blocks")
+}
+
+model ContentBlockTranslation {
+  id         String       @id @default(cuid())
+  blockId    String       @map("block_id")
+  language   EnumLanguage
+  title      String?
+  content    String? // текст, html, markdown
+  buttonText String?
+  buttonLink String?
+  mediaId    String?      @map("media_id")
+  media      Media?       @relation(fields: [mediaId], references: [id])
+  block      ContentBlock @relation(fields: [blockId], references: [id], onDelete: Cascade)
+  createdAt  DateTime     @default(now()) @map("created_at")
+  updatedAt  DateTime     @updatedAt() @map("updated_at")
+
+  @@unique([blockId, language])
+  @@map("content_block_translations")
+}
+
 model BundleItem {
   id        String @id @default(cuid())
   bundleId  String
@@ -580,31 +658,6 @@ model ProductTranslation {
   @@map("product_translations")
 }
 
-model ProductSeo {
-  id        String       @id @default(uuid())
-  language  EnumLanguage
-  productId String       @map("product_id")
-  product   Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
-
-  metaTitle       String? @db.VarChar(255)
-  metaDescription String? @db.VarChar(500)
-  keywords        String? @db.VarChar(500)
-
-  ogTitle       String? @db.VarChar(255)
-  ogDescription String? @db.VarChar(500)
-  ogImage       String? @db.VarChar(500)
-
-  canonical String? @db.VarChar(500)
-  robots    String? @db.VarChar(100)
-
-  jsonLd Json?
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt()
-
-  @@map("product_seo")
-}
-
 model ExchangeRate {
   id               String   @id @default(cuid())
   baseCurrencyId   String   @map("base_currency_id")
@@ -620,20 +673,22 @@ model ExchangeRate {
 }
 
 model Media {
-  id           String             @id @default(cuid())
-  storeId      String?            @map("store_id")
-  objectId     String             @map("object_id")
-  objectType   ObjectType         @map("object_type")
-  kind         MediaKind          @default(IMAGE)
-  url          String
-  type         MediaType          @default(GALLERY)
-  order        Int?
-  videoType    VideoType?         @map("video_type")
-  createdAt    DateTime           @default(now()) @map("created_at")
-  updatedAt    DateTime           @updatedAt() @map("updated_at")
-  publicId     String             @map("public_id")
-  microdata    MediaMicrodata[]
-  translations MediaTranslation[]
+  id                       String                    @id @default(cuid())
+  storeId                  String?                   @map("store_id")
+  objectId                 String                    @map("object_id")
+  objectType               ObjectType                @map("object_type")
+  kind                     MediaKind                 @default(IMAGE)
+  url                      String
+  type                     MediaType                 @default(GALLERY)
+  order                    Int?
+  videoType                VideoType?                @map("video_type")
+  createdAt                DateTime                  @default(now()) @map("created_at")
+  updatedAt                DateTime                  @updatedAt() @map("updated_at")
+  publicId                 String                    @map("public_id")
+  microdata                MediaMicrodata[]
+  translations             MediaTranslation[]
+  contentBlocks            ContentBlock[]
+  contentBlockTranslations ContentBlockTranslation[]
 
   @@index([storeId])
   @@index([objectType])
@@ -682,7 +737,6 @@ model Category {
   parent       Category?             @relation("CategoryHierarchy", fields: [parentId], references: [id])
   children     Category[]            @relation("CategoryHierarchy")
   products     Product[]
-  seo          CategorySeo[]
   attributes   CategoryAttribute[]
 
   @@map("categories")
@@ -701,31 +755,6 @@ model CategoryTranslation {
 
   @@unique([categoryId, language])
   @@map("category_translations")
-}
-
-model CategorySeo {
-  id         String       @id @default(uuid())
-  language   EnumLanguage
-  categoryId String       @map("category_id")
-  category   Category     @relation(fields: [categoryId], references: [id], onDelete: Cascade)
-
-  metaTitle       String? @map("meta_title") @db.VarChar(255)
-  metaDescription String? @map("meta_description") @db.VarChar(500)
-  keywords        String? @db.VarChar(500)
-
-  ogTitle       String? @map("og_title") @db.VarChar(255)
-  ogDescription String? @map("og_description") @db.VarChar(500)
-  ogImage       String? @map("og_image") @db.VarChar(500)
-
-  canonical String? @db.VarChar(500)
-  robots    String? @db.VarChar(100)
-
-  jsonLd Json? @map("json_ld")
-
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt() @map("updated_at")
-
-  @@map("category_seo")
 }
 
 model Color {
@@ -892,6 +921,9 @@ enum ObjectType {
   BUNDLE
   CATEGORY
   COLOR
+  BRAND
+  BLOG
+  PAGE
 }
 
 enum MediaType {
@@ -980,4 +1012,30 @@ enum Gender {
   MALE
   FEMALE
   UNISEX
+}
+
+enum PageType {
+  ABOUT_US
+  DELIVERY
+  PAYMENT
+  RETURN_POLICY
+  FAQ
+  CONTACTS
+}
+
+enum BlockType {
+  TEXT
+  IMAGE
+  VIDEO
+  BUTTON
+  HTML
+  SLIDER
+}
+
+enum BlockLayout {
+  FULL
+  LEFT
+  RIGHT
+  CENTER
+  GRID
 }

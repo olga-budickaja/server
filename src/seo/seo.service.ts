@@ -3,7 +3,7 @@ import {
 	Injectable,
 	NotFoundException
 } from '@nestjs/common'
-import { type SlugEntityType } from 'src/generated/prisma/enums'
+import { SlugEntityType } from 'src/generated/prisma/enums'
 import { MessagesService } from 'src/languages/messages/messages.service'
 import { mapLanguage } from 'src/languages/utils/map-language.util'
 import { GeminiService } from 'src/libs/gemini/gemini.service'
@@ -11,6 +11,7 @@ import { PrismaService } from 'src/libs/prisma/prisma.service'
 import { StoreService } from 'src/store/store.service'
 
 import { SeoDto } from './dto/seo.dto'
+import { SEO_SCHEMA_MAP } from './maps/seo-schema.map'
 import { SeoSchemaType } from './types/seo-schema.enum'
 import { getSeoItems } from './utils/get-seo-items.util'
 
@@ -62,8 +63,6 @@ export class SeoService {
 	async create(
 		storeId: string,
 		entityId: string,
-		entityType: SlugEntityType,
-		seoType: SeoSchemaType,
 		dto: SeoDto,
 		userId: string,
 		lang: string = 'en'
@@ -75,6 +74,8 @@ export class SeoService {
 		)
 
 		const seoLang = dto.language
+		const entityType = dto.entityType
+		const seoType = this.getSeoSchemaType(entityType)
 
 		const exists = await this.prisma.seo.findFirst({
 			where: {
@@ -230,5 +231,9 @@ export class SeoService {
 		await this.storeService.validateStoreByCreateEdit(storeId, userId, lang)
 
 		return this.prisma.seo.delete({ where: { id } })
+	}
+
+	private getSeoSchemaType(entityType: SlugEntityType): SeoSchemaType {
+		return SEO_SCHEMA_MAP[entityType] ?? SeoSchemaType.WEB_PAGE
 	}
 }

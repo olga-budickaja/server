@@ -172,7 +172,11 @@ export class StoreService {
 			}
 		})
 
-		return { ...store, medias, slugs }
+		const seo = await this.prisma.seo.findMany({
+			where: { entityId: store.id, entityType: 'STORE' }
+		})
+
+		return { ...store, medias, slugs, seo }
 	}
 
 	async create(dto: CreateStoreDto, ownerId: string, lang: string = 'en') {

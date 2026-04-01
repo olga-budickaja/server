@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common'
-import type { Category } from 'src/generated/prisma/client'
+import { type Category, SlugEntityType } from 'src/generated/prisma/client'
 import { mapLanguage } from 'src/languages/utils/map-language.util'
 import { PrismaService } from 'src/libs/prisma/prisma.service'
 import { BreadcrumbItem } from 'src/types/breadcrumb.type'
@@ -8,6 +8,61 @@ import { BreadcrumbItem } from 'src/types/breadcrumb.type'
 export class BreadcrumbService {
 	constructor(private prisma: PrismaService) {}
 
+	async getBreadcrumbs(
+		entityType: SlugEntityType,
+		entityId: string,
+		storeId: string,
+		lang: string
+	): Promise<BreadcrumbItem[]> {
+		let breadcrumbs: BreadcrumbItem[] = []
+
+		switch (entityType) {
+			case SlugEntityType.CATEGORY:
+				breadcrumbs = await this.getCategoryBreadcrumbs(
+					entityId,
+					storeId,
+					lang
+				)
+				break
+
+			case SlugEntityType.PRODUCT:
+				breadcrumbs = await this.getProductBreadcrumbs(
+					entityId,
+					storeId,
+					lang
+				)
+				break
+
+			case SlugEntityType.BRAND:
+				breadcrumbs = await this.getBrandBreadcrumbs(
+					entityId,
+					storeId,
+					lang
+				)
+				break
+
+			case SlugEntityType.PAGE:
+				breadcrumbs = await this.getPageBreadcrumbs(
+					entityId,
+					storeId,
+					lang
+				)
+				break
+
+			case SlugEntityType.BLOG_POST:
+				breadcrumbs = await this.getBlogBreadcrumbs(
+					entityId,
+					storeId,
+					lang
+				)
+				break
+
+			default:
+				breadcrumbs = []
+		}
+
+		return this.addHome(breadcrumbs)
+	}
 	async getCategoryBreadcrumbs(
 		categoryId: string,
 		storeId: string,
@@ -141,5 +196,118 @@ export class BreadcrumbService {
 		})
 
 		return breadcrumbs
+	}
+
+	private async getBrandBreadcrumbs(
+		brandId: string,
+		storeId: string,
+		lang: string
+	): Promise<BreadcrumbItem[]> {
+		const language = mapLanguage(lang)
+
+		const brand = await this.prisma.brand.findUniqueOrThrow({
+			where: { id: brandId },
+			include: {
+				translations: {
+					where: { language }
+				}
+			}
+		})
+
+		const slug = await this.prisma.slugCache.findFirstOrThrow({
+			where: {
+				entityType: 'BRAND',
+				entityId: brandId,
+				storeId,
+				language
+			}
+		})
+
+		return [
+			{
+				id: brand.id,
+				title: brand.translations[0]?.title ?? '',
+				slug: slug.slug
+			}
+		]
+	}
+
+	private async getPageBreadcrumbs(
+		pageId: string,
+		storeId: string,
+		lang: string
+	): Promise<BreadcrumbItem[]> {
+		const language = mapLanguage(lang)
+
+		const page = await this.prisma.page.findUniqueOrThrow({
+			where: { id: pageId },
+			include: {
+				translations: {
+					where: { language }
+				}
+			}
+		})
+
+		const slug = await this.prisma.slugCache.findFirstOrThrow({
+			where: {
+				entityType: 'PAGE',
+				entityId: pageId,
+				storeId,
+				language
+			}
+		})
+
+		return [
+			{
+				id: page.id,
+				title: page.translations[0]?.title ?? '',
+				slug: slug.slug
+			}
+		]
+	}
+
+	private async getBlogBreadcrumbs(
+		postId: string,
+		storeId: string,
+		lang: string
+	): Promise<BreadcrumbItem[]> {
+		const language = mapLanguage(lang)
+
+		const post = await this.prisma.blog.findUniqueOrThrow({
+			where: { id: postId },
+			include: {
+				translations: {
+					where: { language }
+				}
+			}
+		})
+
+		const slug = await this.prisma.slugCache.findFirstOrThrow({
+			where: {
+				entityType: 'BLOG_POST',
+				entityId: postId,
+				storeId,
+				language
+			}
+		})
+
+		return [
+			{
+				id: post.id,
+				title: post.translations[0]?.title ?? '',
+				slug: slug.slug
+			}
+		]
+	}
+
+	private addHome(breadcrumbs: BreadcrumbItem[]): BreadcrumbItem[] {
+		return [
+			{
+				id: 'home',
+				title: 'Home',
+				slug: ''
+			},
+			...breadcrumbs
+		]
 	}
 }

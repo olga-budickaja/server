@@ -35,6 +35,20 @@ export class SeoController {
 	@UsePipes(new ValidationPipe())
 	@Auth()
 	@Roles('ADMIN', 'CONTENT_MANAGER')
+	@Put(':entitySlug')
+	async create(
+		@Req() req: StoreRequest,
+		@Param('entitySlug') entityId: string,
+		@CurrentUser('id') userId: string,
+		@Body() dto: SeoDto,
+		@Lang() lang: string
+	) {
+		return this.seoService.create(req.storeId, entityId, dto, userId, lang)
+	}
+
+	@UsePipes(new ValidationPipe())
+	@Auth()
+	@Roles('ADMIN', 'CONTENT_MANAGER')
 	@Put(':id')
 	async update(
 		@Req() req: StoreRequest,

@@ -11,7 +11,8 @@ import {
 	ProductAttribute,
 	type ProductTranslation,
 	type Promotion,
-	type PromotionAction
+	type PromotionAction,
+	Seo
 } from 'src/generated/prisma/client'
 import { SortOrder } from 'src/generated/prisma/internal/prismaNamespace'
 import { MessagesService } from 'src/languages/messages/messages.service'
@@ -789,6 +790,10 @@ export class ProductService {
 
 		const productPromotions = promotionTargets.map(pt => pt.promotion)
 
+		const seo = await this.prisma.seo.findMany({
+			where: { entityId: product.id, entityType: 'PRODUCT' }
+		})
+
 		const variants = product.productVariants.map(
 			(variant: ProductVariantPayload) => {
 				const basePrice = variant.prices?.[0]?.amount?.toNumber?.() ?? 0
@@ -809,7 +814,8 @@ export class ProductService {
 
 		const productWithPromotions = {
 			...product,
-			productVariants: variants
+			productVariants: variants,
+			seo
 		}
 
 		const data = await this.findProductsWithMedia([productWithPromotions])
@@ -817,6 +823,7 @@ export class ProductService {
 		return data[0] as typeof productWithPromotions & {
 			productVariants: typeof product.productVariants
 			media: Media[]
+			seo: Seo[]
 		}
 	}
 
