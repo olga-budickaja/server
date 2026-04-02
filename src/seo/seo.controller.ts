@@ -3,6 +3,7 @@ import {
 	Controller,
 	Get,
 	Param,
+	Post,
 	Put,
 	Req,
 	UsePipes,
@@ -10,14 +11,16 @@ import {
 } from '@nestjs/common'
 import { Auth } from 'src/auth/decorators/auth.decorator'
 import { Roles } from 'src/auth/decorators/role.decorstor'
+import { SlugEntityType } from 'src/generated/prisma/enums'
 import { Lang } from 'src/languages/decorators/lang.decorator'
+import { SlugEntity } from 'src/slug/decorators/slug-entity.decorator'
 import type { StoreRequest } from 'src/store/types/request-store.type'
 import { CurrentUser } from 'src/user/decorators/user.decorator'
 
 import { SeoDto } from './dto/seo.dto'
 import { SeoService } from './seo.service'
 
-@Controller('seo')
+@Controller(':storeSlug/seo')
 export class SeoController {
 	constructor(private readonly seoService: SeoService) {}
 
@@ -35,15 +38,23 @@ export class SeoController {
 	@UsePipes(new ValidationPipe())
 	@Auth()
 	@Roles('ADMIN', 'CONTENT_MANAGER')
-	@Put(':entitySlug')
+	@Post(':entitySlug')
 	async create(
 		@Req() req: StoreRequest,
-		@Param('entitySlug') entityId: string,
-		@CurrentUser('id') userId: string,
 		@Body() dto: SeoDto,
+		@SlugEntity({ param: 'entitySlug' })
+		slug: { entityId: string; entityType: SlugEntityType },
+		@CurrentUser('id') userId: string,
 		@Lang() lang: string
 	) {
-		return this.seoService.create(req.storeId, entityId, dto, userId, lang)
+		return this.seoService.create(
+			req.storeId,
+			slug.entityId,
+			slug.entityType,
+			dto,
+			userId,
+			lang
+		)
 	}
 
 	@UsePipes(new ValidationPipe())

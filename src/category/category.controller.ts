@@ -42,16 +42,15 @@ export class CategoryController {
 	async getById(
 		@Req() req: StoreRequest,
 		@SlugEntity({
-			entityType: SlugEntityType.CATEGORY,
 			param: 'categorySlug'
 		})
-		categoryId: string,
+		slug: { entityId: string },
 		@CurrentUser('id') userId: string,
 		@Lang() lang: string
 	) {
 		return this.categoryService.getById(
 			req.storeId,
-			categoryId,
+			slug.entityId,
 			userId,
 			lang
 		)
@@ -61,15 +60,14 @@ export class CategoryController {
 	async getByIdForFrontend(
 		@Req() req: StoreRequest,
 		@SlugEntity({
-			entityType: SlugEntityType.CATEGORY,
 			param: 'categorySlug'
 		})
-		categoryId: string,
+		slug: { entityId: string },
 		@Lang() lang: string
 	) {
 		return this.categoryService.getByIdForFrontend(
 			req.storeId,
-			categoryId,
+			slug.entityId,
 			lang
 		)
 	}
@@ -100,16 +98,15 @@ export class CategoryController {
 		@Req() req: StoreRequest,
 		@CurrentUser('id') userId: string,
 		@SlugEntity({
-			entityType: SlugEntityType.CATEGORY,
 			param: 'categorySlug'
 		})
-		categoryId: string,
+		slug: { entityId: string },
 		@Body() dto: UpdateCategoryDto,
 		@Lang() lang: string
 	) {
 		return this.categoryService.update(
 			req.storeId,
-			categoryId,
+			slug.entityId,
 			userId,
 			dto,
 			lang
@@ -136,15 +133,14 @@ export class CategoryController {
 		@Req() req: StoreRequest,
 		@CurrentUser('id') userId: string,
 		@SlugEntity({
-			entityType: SlugEntityType.CATEGORY,
 			param: 'categorySlug'
 		})
-		categoryId: string,
+		slug: { entityId: string },
 		@Lang() lang: string
 	) {
 		return this.categoryService.delete(
 			req.storeId,
-			categoryId,
+			slug.entityId,
 			userId,
 			lang
 		)

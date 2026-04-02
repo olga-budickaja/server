@@ -63,6 +63,7 @@ export class SeoService {
 	async create(
 		storeId: string,
 		entityId: string,
+		entityType: SlugEntityType,
 		dto: SeoDto,
 		userId: string,
 		lang: string = 'en'
@@ -74,7 +75,6 @@ export class SeoService {
 		)
 
 		const seoLang = dto.language
-		const entityType = dto.entityType
 		const seoType = this.getSeoSchemaType(entityType)
 
 		const exists = await this.prisma.seo.findFirst({
@@ -108,17 +108,9 @@ export class SeoService {
 			where: { objectId: entityId }
 		})
 
-		const translation = dto.translations?.find(t => t.language === seoLang)
-
-		if (!translation) {
-			throw new NotFoundException(
-				this.messageService.notFound('translation', lang)
-			)
-		}
-
 		let categoryTitle = ''
 
-		if (entityType === 'PRODUCT') {
+		if (entityType === SlugEntityType.PRODUCT) {
 			const product = await this.prisma.product.findUnique({
 				where: { id: entityId },
 				include: {
@@ -145,11 +137,32 @@ export class SeoService {
 			!dto.ogTitle ||
 			!dto.ogDescription
 
+		const translation = dto.translations
+			? dto.translations?.find(t => t.language === seoLang)
+			: await this.getTranslation(entityId, entityType)
+
+		if (!translation) {
+			throw new NotFoundException(
+				this.messageService.notFound('translation', lang)
+			)
+		}
+
+		const translationTitle =
+			'title' in translation
+				? translation.title
+				: 'name' in translation
+					? translation.name
+					: undefined
+		const translationDescription =
+			'description' in translation
+				? (translation.description ?? undefined)
+				: undefined
+
 		const aiSeo = shouldGenerate
 			? await this.geminiService
 					.generateSeo({
-						title: translation?.title ?? undefined,
-						description: translation?.description ?? undefined,
+						title: translationTitle,
+						description: translationDescription,
 						category: categoryTitle,
 						language: seoLang,
 						url: slug ? `${domain}/${slug}` : domain,
@@ -162,6 +175,14 @@ export class SeoService {
 			dto.canonical ??
 			aiSeo?.canonical ??
 			domain + (slug ? `/${slug}` : '')
+
+		const normalizedTranslation = {
+			...translation,
+			description:
+				'description' in translation
+					? (translation.description ?? undefined)
+					: undefined
+		}
 
 		const {
 			metaTitle,
@@ -176,7 +197,7 @@ export class SeoService {
 			dto,
 			seoType,
 			aiSeo,
-			translation,
+			normalizedTranslation,
 			medias,
 			canonical,
 			seoLang,
@@ -235,5 +256,68 @@ export class SeoService {
 
 	private getSeoSchemaType(entityType: SlugEntityType): SeoSchemaType {
 		return SEO_SCHEMA_MAP[entityType] ?? SeoSchemaType.WEB_PAGE
+	}
+
+	private async getTranslation(entityId: string, entityType: SlugEntityType) {
+		switch (entityType) {
+			case 'STORE':
+				return this.prisma.storeTranslation.findFirst({
+					where: {
+						storeId: entityId
+					}
+				})
+			case 'PRODUCT':
+				return this.prisma.productTranslation.findFirst({
+					where: {
+						productId: entityId
+					}
+				})
+			case 'CATEGORY':
+				return this.prisma.categoryTranslation.findFirst({
+					where: {
+						categoryId: entityId
+					}
+				})
+			case 'ATTRIBUTE':
+				return this.prisma.attributeTranslation.findFirst({
+					where: {
+						attributeId: entityId
+					}
+				})
+			case 'PAGE':
+				return this.prisma.pageTranslation.findFirst({
+					where: {
+						pageId: entityId
+					}
+				})
+			case 'PROMOTION':
+				return this.prisma.promotionTranslation.findFirst({
+					where: {
+						promotionId: entityId
+					}
+				})
+			case 'BRAND':
+				return this.prisma.brandTranslation.findFirst({
+					where: {
+						brandId: entityId
+					}
+				})
+			case 'BLOG_POST':
+				return this.prisma.blogTranslation.findFirst({
+					where: {
+						blogId: entityId
+					}
+				})
+			case 'SEARCH':
+				return this.prisma.productTranslation.findFirst({
+					where: {
+						productId: entityId
+					}
+				})
+			default:
+				throw new Error(
+					`Unsupported entity type: ${entityType as string}`
+				)
+		}
 	}
 }

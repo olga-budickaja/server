@@ -67,7 +67,6 @@ export class CategoryService {
 				storeId
 			},
 			include: {
-				seo: true,
 				translations: true,
 				attributes: {
 					include: {
@@ -123,7 +122,6 @@ export class CategoryService {
 				id: categoryId
 			},
 			include: {
-				seo: true,
 				translations: true,
 				attributes: {
 					include: {
@@ -290,7 +288,6 @@ export class CategoryService {
 				translations: true,
 				parent: true,
 				attributes: true,
-				seo: true,
 				children: true
 			}
 		})

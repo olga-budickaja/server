@@ -55,12 +55,12 @@ export class ProductGroupController {
 	@Get(':productSlug')
 	async getProductId(
 		@SlugEntity({
-			entityType: SlugEntityType.PRODUCT,
 			param: 'productSlug'
 		})
-		productId: string,
+		slug: { entityId: string },
 		@Lang() lang: string
 	) {
+		const { entityId: productId } = slug
 		return this.productGroupService.getByProductId(productId, lang)
 	}
 
@@ -70,13 +70,12 @@ export class ProductGroupController {
 	async getById(
 		@Req() req: StoreRequest,
 		@SlugEntity({
-			entityType: SlugEntityType.PRODUCT,
 			param: 'productSlug'
 		})
-		id: string,
+		id: { entityId: string },
 		@Lang() lang: string
 	) {
-		return this.productGroupService.getById(id, req.storeId, lang)
+		return this.productGroupService.getById(id.entityId, req.storeId, lang)
 	}
 
 	@UsePipes(new ValidationPipe({ transform: true }))
@@ -105,14 +104,18 @@ export class ProductGroupController {
 	async update(
 		@Req() req: StoreRequest,
 		@SlugEntity({
-			entityType: SlugEntityType.PRODUCT,
 			param: 'productSlug'
 		})
-		id: string,
+		id: { entityId: string },
 		@Body() dto: ProductGroupDto,
 		@Lang() lang: string
 	) {
-		return this.productGroupService.update(id, req.storeId, dto, lang)
+		return this.productGroupService.update(
+			id.entityId,
+			req.storeId,
+			dto,
+			lang
+		)
 	}
 
 	@Auth()
@@ -122,12 +125,11 @@ export class ProductGroupController {
 	async delete(
 		@Req() req: StoreRequest,
 		@SlugEntity({
-			entityType: SlugEntityType.PRODUCT,
 			param: 'productSlug'
 		})
-		id: string,
+		id: { entityId: string },
 		@Lang() lang: string
 	) {
-		return this.productGroupService.delete(req.storeId, id, lang)
+		return this.productGroupService.delete(req.storeId, id.entityId, lang)
 	}
 }

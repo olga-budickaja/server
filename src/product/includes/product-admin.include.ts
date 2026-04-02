@@ -2,7 +2,6 @@ import { Prisma } from 'src/generated/prisma/client'
 
 export const productAdminInclude = {
 	translations: true,
-	seo: true,
 	category: true,
 	bundleItemsAsBundle: true,
 	bundleItemsAsProduct: true,

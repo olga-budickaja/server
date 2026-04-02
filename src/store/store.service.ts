@@ -39,8 +39,7 @@ export class StoreService {
 					}
 				},
 				translations: true,
-				colors: true,
-				seo: true
+				colors: true
 			},
 			skip,
 			take: limit,
@@ -135,7 +134,6 @@ export class StoreService {
 						user: true
 					}
 				},
-				seo: true,
 				translations: true,
 				colors: true
 			}

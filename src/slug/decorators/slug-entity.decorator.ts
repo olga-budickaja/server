@@ -1,65 +1,39 @@
-import { createParamDecorator, ExecutionContext } from '@nestjs/common'
+import {
+	createParamDecorator,
+	ExecutionContext,
+	NotFoundException
+} from '@nestjs/common'
 import { SlugEntityType } from 'src/generated/prisma/enums'
 import { PrismaRequest } from 'src/libs/prisma/types/prisma-request.type'
 
-import { SlugService } from '../slug.service'
-
 export const SlugEntity = createParamDecorator(
 	async (
-		data: { entityType: SlugEntityType; param: string },
+		data: { param: string },
 		ctx: ExecutionContext
-	): Promise<string> => {
+	): Promise<{ entityId: string; entityType: SlugEntityType }> => {
 		const request: PrismaRequest = ctx.switchToHttp().getRequest()
+		const slug = request.params[data.param]
 
-		const slugResolver = request.slugResolver as SlugService
+		if (!slug) {
+			throw new NotFoundException('Slug parameter not found in request')
+		}
 
-		const slug = request.params[data.param] as string
+		const slugValue = Array.isArray(slug) ? slug[0] : slug
 
-		return slugResolver.resolve(request, slug, data.entityType)
+		const record = await request.prisma.slug.findFirst({
+			where: {
+				slug: slugValue,
+				storeId: request.storeId
+			}
+		})
+
+		if (!record) {
+			throw new NotFoundException('Slug not found')
+		}
+
+		return {
+			entityId: record.entityId,
+			entityType: record.entityType
+		}
 	}
 )
-// export const SlugEntity = createParamDecorator(
-// 	async (
-// 		data: { entityType: SlugEntityType; param: string },
-// 		ctx: ExecutionContext
-// 	): Promise<string> => {
-// 		const request: PrismaRequest = ctx.switchToHttp().getRequest()
-
-// 		const prisma: PrismaService = request.prisma
-// 		const slug = request.params[data.param] as string
-// 		const storeId = request.storeId
-
-// 		if (!slug) {
-// 			throw new NotFoundException('Slug not provided')
-// 		}
-
-// 		const cacheKey = `${data.entityType}:${slug}`
-
-// 		if (!request.slugCacheMap) {
-// 			request.slugCacheMap = {}
-// 		}
-
-// 		if (request.slugCacheMap[cacheKey]) {
-// 			return request.slugCacheMap[cacheKey]
-// 		}
-
-// 		const record = await prisma.slugCache.findFirst({
-// 			where: {
-// 				slug,
-// 				storeId,
-// 				entityType: data.entityType
-// 			},
-// 			select: {
-// 				entityId: true
-// 			}
-// 		})
-
-// 		if (!record) {
-// 			throw new NotFoundException(`Entity not found for slug: ${slug}`)
-// 		}
-
-// 		request.slugCacheMap[cacheKey] = record.entityId
-
-// 		return record.entityId
-// 	}
-// )

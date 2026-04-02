@@ -33,10 +33,7 @@ import { ProductPromotionModule } from './product/product-promotion/product-prom
 import { PromotionEngineModule } from './product/product-promotion/promotion-engine/promotion-engine.module'
 import { ProductModule } from './product/product.module'
 import { ReviewModule } from './review/review.module'
-import { CategorySeoModule } from './seo/category-seo/category-seo.module'
-import { ProductSeoModule } from './seo/product-seo/product-seo.module'
 import { SeoModule } from './seo/seo.module'
-import { StoreSeoModule } from './seo/store-seo/store-seo.module'
 import { SlugResolverMiddleware } from './slug/middlewares/slug-resolver.middleware'
 import { SlugModule } from './slug/slug.module'
 import { StatisticsModule } from './statistics/statistics.module'
@@ -62,9 +59,6 @@ import { UserModule } from './user/user.module'
 		ProductModule,
 		CloudinaryModule,
 		MediaModule,
-		StoreSeoModule,
-		ProductSeoModule,
-		CategorySeoModule,
 		CurrencyModule,
 		ExchangeRateModule,
 		ReviewModule,

@@ -5,7 +5,6 @@ export const productUserInclude = (lang: string, currencyId: string) =>
 	({
 		translations: { where: { language: mapLanguage(lang) } },
 		category: true,
-		seo: { where: { language: mapLanguage(lang) } },
 		attributes: {
 			include: {
 				attribute: {

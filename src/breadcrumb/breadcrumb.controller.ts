@@ -1,5 +1,4 @@
 import { Controller, Get, Req } from '@nestjs/common'
-import { SlugEntityType } from 'src/generated/prisma/enums'
 import { Lang } from 'src/languages/decorators/lang.decorator'
 import { SlugEntity } from 'src/slug/decorators/slug-entity.decorator'
 import type { StoreRequest } from 'src/store/types/request-store.type'
@@ -14,14 +13,13 @@ export class BreadcrumbController {
 	async getCategoryBreadcrumbs(
 		@Req() req: StoreRequest,
 		@SlugEntity({
-			entityType: SlugEntityType.CATEGORY,
 			param: 'categorySlug'
 		})
-		categoryId: string,
+		slug: { entityId: string },
 		@Lang() lang: string
 	) {
 		return await this.breadcrumbService.getCategoryBreadcrumbs(
-			categoryId,
+			slug.entityId,
 			req.storeId,
 			lang
 		)

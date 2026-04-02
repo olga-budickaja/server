@@ -64,13 +64,12 @@ export class AttributeController {
 	async getById(
 		@Req() req: StoreRequest,
 		@SlugEntity({
-			entityType: SlugEntityType.ATTRIBUTE,
 			param: 'attributeSlug'
 		})
-		attributeId: string,
+		slug: { entityId: string },
 		@Lang() lang: string
 	) {
-		return this.attributeService.getById(attributeId, req.storeId, lang)
+		return this.attributeService.getById(slug.entityId, req.storeId, lang)
 	}
 
 	@UsePipes(new ValidationPipe({ transform: true }))
@@ -96,17 +95,16 @@ export class AttributeController {
 	@CreateSlugs({ entityType: 'ATTRIBUTE' })
 	async update(
 		@SlugEntity({
-			entityType: SlugEntityType.ATTRIBUTE,
 			param: 'attributeSlug'
 		})
-		attributeId: string,
+		slug: { entityId: string },
 		@Req() req: StoreRequest,
 		@CurrentUser('id') userId: string,
 		@Body() dto: UpdateAttributeDto,
 		@Lang() lang: string
 	) {
 		return this.attributeService.updateAttribute(
-			attributeId,
+			slug.entityId,
 			req.storeId,
 			userId,
 			dto,
@@ -131,10 +129,9 @@ export class AttributeController {
 	@Delete(':attributeSlug')
 	async delete(
 		@SlugEntity({
-			entityType: SlugEntityType.ATTRIBUTE,
 			param: 'attributeSlug'
 		})
-		attributeId: string,
+		slug: { entityId: string },
 		@Req() req: StoreRequest,
 		@CurrentUser('id') userId: string,
 		@Lang() lang: string
@@ -142,7 +139,7 @@ export class AttributeController {
 		return this.attributeService.delete(
 			req.storeId,
 			userId,
-			attributeId,
+			slug.entityId,
 			lang
 		)
 	}
@@ -153,10 +150,9 @@ export class AttributeController {
 	@Delete(':attributeSlug/delete-values')
 	async deleteValues(
 		@SlugEntity({
-			entityType: SlugEntityType.ATTRIBUTE,
 			param: 'attributeSlug'
 		})
-		attributeId: string,
+		slug: { entityId: string },
 		@Req() req: StoreRequest,
 		@CurrentUser('id') userId: string,
 		@Body() dto: DeleteValuesDto,
@@ -165,7 +161,7 @@ export class AttributeController {
 		return this.attributeService.deleteValues(
 			req.storeId,
 			userId,
-			attributeId,
+			slug.entityId,
 			dto,
 			lang
 		)

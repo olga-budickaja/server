@@ -303,12 +303,20 @@ export class ProductService {
 			lang
 		)
 
+		const seo = await this.prisma.seo.findMany({
+			where: {
+				entityId: product.id,
+				entityType: 'PRODUCT',
+				language: mapLanguage(lang)
+			}
+		})
+
 		return {
 			name: product.translations[0]?.title,
 			description: product.translations[0]?.description || null,
 			images,
 			breadcrumbs,
-			seo: product.seo || [],
+			seo: seo || [],
 			category: product.category || null,
 			variants,
 			attributes,

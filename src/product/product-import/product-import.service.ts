@@ -2,7 +2,8 @@ import { Injectable } from '@nestjs/common'
 import {
 	EnumCurrencyCode,
 	EnumLanguage,
-	PriceType
+	PriceType,
+	SlugEntityType
 } from 'src/generated/prisma/enums'
 import { PrismaService } from 'src/libs/prisma/prisma.service'
 import {
@@ -11,7 +12,7 @@ import {
 } from 'src/media/dto/upload-media.dto'
 import { MediaService } from 'src/media/media.service'
 import { JsonLdDto, SeoDto } from 'src/seo/dto/seo.dto'
-import { ProductSeoService } from 'src/seo/product-seo/product-seo.service'
+import { SeoService } from 'src/seo/seo.service'
 import { SeoSchemaType } from 'src/seo/types/seo-schema.enum'
 import { SlugService } from 'src/slug/slug.service'
 import * as XLSX from 'xlsx'
@@ -31,7 +32,7 @@ export class ProductImportService {
 	constructor(
 		private prisma: PrismaService,
 		private readonly productService: ProductService,
-		private readonly productSeoService: ProductSeoService,
+		private readonly seoService: SeoService,
 		private readonly mediaService: MediaService,
 		private readonly slugService: SlugService
 	) {}
@@ -197,11 +198,12 @@ export class ProductImportService {
 									medias[0].publicId
 								)
 
-								await this.productSeoService.create(
+								await this.seoService.create(
 									storeId,
 									product.id,
-									userId,
+									SlugEntityType.PRODUCT,
 									seoDto,
+									userId,
 									translation.language
 								)
 							}
@@ -385,6 +387,8 @@ export class ProductImportService {
 		const seo = {
 			language: lang,
 			metaTitle,
+			entityType: SlugEntityType.PRODUCT,
+			slugEntityType: SlugEntityType.PRODUCT,
 			metaDescription,
 			keywords,
 			ogTitle,

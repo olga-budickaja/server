@@ -10,6 +10,7 @@ import { StoreService } from './store.service'
 @Module({
 	imports: [MessagesModule, MediaModule],
 	controllers: [StoreController, CreateStoreController],
-	providers: [StoreService]
+	providers: [StoreService],
+	exports: [StoreService]
 })
 export class StoreModule {}

@@ -1,7 +1,6 @@
 import { Body, Controller, Get, Patch, Query } from '@nestjs/common'
 import { Auth } from 'src/auth/decorators/auth.decorator'
 import { Roles } from 'src/auth/decorators/role.decorstor'
-import { SlugEntityType } from 'src/generated/prisma/enums'
 import { Lang } from 'src/languages/decorators/lang.decorator'
 import { SlugEntity } from 'src/slug/decorators/slug-entity.decorator'
 
@@ -45,11 +44,14 @@ export class UserController {
 		@CurrentUser('id') userId: string,
 		@Lang() lang: string,
 		@SlugEntity({
-			entityType: SlugEntityType.PRODUCT,
 			param: 'productSlug'
 		})
-		productId: string
+		productSlug: { entityId: string }
 	) {
-		return this.userService.toggleFavorite(productId, userId, lang)
+		return this.userService.toggleFavorite(
+			productSlug.entityId,
+			userId,
+			lang
+		)
 	}
 }

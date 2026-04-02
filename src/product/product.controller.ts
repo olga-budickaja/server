@@ -74,21 +74,19 @@ export class ProductController {
 	async getSimular(
 		@Req() req: StoreRequest,
 		@SlugEntity({
-			entityType: SlugEntityType.CATEGORY,
 			param: 'categorySlug'
 		})
-		categoryId: string,
+		slugCategory: { entityId: string },
 		@SlugEntity({
-			entityType: SlugEntityType.PRODUCT,
 			param: 'productSlug'
 		})
-		productId: string,
+		slug: { entityId: string },
 		@Lang() lang: string
 	) {
 		return await this.productService.getSimilar(
 			req.storeId,
-			categoryId,
-			productId,
+			slugCategory.entityId,
+			slug.entityId,
 			lang
 		)
 	}
@@ -97,10 +95,9 @@ export class ProductController {
 	async getByCategory(
 		@Req() req: StoreRequest,
 		@SlugEntity({
-			entityType: SlugEntityType.CATEGORY,
 			param: 'categorySlug'
 		})
-		categoryId: string,
+		slug: { entityId: string },
 		@Lang() lang: string,
 		@Query('page') page: string,
 		@Query('searchTerm') searchTerm: string,
@@ -110,7 +107,7 @@ export class ProductController {
 		const limitNumber = parseInt(limit) || 10
 		return await this.productService.getByCategoryId(
 			req.storeId,
-			categoryId,
+			slug.entityId,
 			lang,
 			searchTerm,
 			pageNumber,
@@ -124,15 +121,14 @@ export class ProductController {
 	async getById(
 		@Req() req: StoreRequest,
 		@SlugEntity({
-			entityType: SlugEntityType.PRODUCT,
 			param: 'productSlug'
 		})
-		productId: string,
+		slug: { entityId: string },
 		@CurrentUser('id') userId: string,
 		@Lang() lang: string
 	) {
 		return this.productService.getByIdForAdmin(
-			productId,
+			slug.entityId,
 			req.storeId,
 			userId,
 			lang
@@ -143,15 +139,15 @@ export class ProductController {
 	async getByIdForFrontend(
 		@Req() req: StoreRequest,
 		@SlugEntity({
-			entityType: SlugEntityType.PRODUCT,
 			param: 'productSlug'
 		})
-		productId: string,
-		@Lang() lang: string
+		slug: { entityId: string },
+		@Lang()
+		lang: string
 	) {
 		return this.productService.getProductPageForUser(
 			req.storeId,
-			productId,
+			slug.entityId,
 			lang
 		)
 	}
@@ -217,16 +213,15 @@ export class ProductController {
 		@Req() req: StoreRequest,
 		@CurrentUser('id') userId: string,
 		@SlugEntity({
-			entityType: SlugEntityType.PRODUCT,
 			param: 'productSlug'
 		})
-		productId: string,
+		slug: { entityId: string },
 		@Lang() lang: string
 	) {
 		return this.productService.duplicateProduct(
 			req.storeId,
 			userId,
-			productId,
+			slug.entityId,
 			lang
 		)
 	}
@@ -257,16 +252,15 @@ export class ProductController {
 	async update(
 		@Req() req: StoreRequest,
 		@SlugEntity({
-			entityType: SlugEntityType.PRODUCT,
 			param: 'productSlug'
 		})
-		productId: string,
+		slug: { entityId: string },
 		@CurrentUser('id') userId: string,
 		@Body() dto: UpdateProductDto,
 		@Lang() lang: string
 	) {
 		return this.productService.updateProduct(
-			productId,
+			slug.entityId,
 			req.storeId,
 			userId,
 			dto,
@@ -294,12 +288,16 @@ export class ProductController {
 		@CurrentUser('id') userId: string,
 		@Req() req: StoreRequest,
 		@SlugEntity({
-			entityType: SlugEntityType.PRODUCT,
 			param: 'productSlug'
 		})
-		productId: string,
+		slug: { entityId: string },
 		@Lang() lang: string
 	) {
-		return this.productService.delete(req.storeId, productId, userId, lang)
+		return this.productService.delete(
+			req.storeId,
+			slug.entityId,
+			userId,
+			lang
+		)
 	}
 }
