@@ -29,9 +29,8 @@ import { CartModule } from './order/cart/cart.module'
 import { OrderModule } from './order/order.module'
 import { ProductGroupModule } from './product/product-group/product-group.module'
 import { ProductImportModule } from './product/product-import/product-import.module'
-import { ProductPromotionModule } from './product/product-promotion/product-promotion.module'
-import { PromotionEngineModule } from './product/product-promotion/promotion-engine/promotion-engine.module'
 import { ProductModule } from './product/product.module'
+import { PromotionModule } from './promotion/promotion.module'
 import { ReviewModule } from './review/review.module'
 import { SeoModule } from './seo/seo.module'
 import { SlugResolverMiddleware } from './slug/middlewares/slug-resolver.middleware'
@@ -67,14 +66,13 @@ import { UserModule } from './user/user.module'
 		MailModule,
 		RecoveryModule,
 		CronModule,
-		ProductPromotionModule,
 		ProductImportModule,
 		ProductGroupModule,
 		AttributeModule,
-		PromotionEngineModule,
 		CartModule,
 		SlugModule,
-		SeoModule
+		SeoModule,
+		PromotionModule
 	]
 })
 export class AppModule implements NestModule {
