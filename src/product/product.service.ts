@@ -8,7 +8,6 @@ import {
 	BundleItem,
 	Media,
 	Prisma,
-	ProductAttribute,
 	type ProductTranslation,
 	type Promotion,
 	type PromotionAction,
@@ -19,8 +18,14 @@ import { MessagesService } from 'src/languages/messages/messages.service'
 import { mapLanguage } from 'src/languages/utils/map-language.util'
 import { PrismaService } from 'src/libs/prisma/prisma.service'
 import { MediaService } from 'src/media/media.service'
+import { PromotionService } from 'src/promotion/promotion.service'
+import { PromoBadge } from 'src/promotion/types/entity.type'
 import { SlugService } from 'src/slug/slug.service'
 import { StoreService } from 'src/store/store.service'
+import {
+	generateBadges,
+	getBadgesByEntity
+} from 'src/utils/promotion-bage.util'
 import { removeUndefined } from 'src/utils/remove-undefined.util'
 
 import {
@@ -40,8 +45,7 @@ import {
 	ProductCatalogPayload,
 	ProductCatalogWithPromotions,
 	ProductPayload,
-	ProductVariantPayload,
-	ProductVariantWithAttribute
+	ProductVariantPayload
 } from './types/includes.type'
 import { SortBy } from './types/sorts.type'
 import { calculatePriceWithPromotions } from './utils/calculate-price-with-promotion'
@@ -54,7 +58,8 @@ export class ProductService {
 		private readonly mediaService: MediaService,
 		private readonly storeService: StoreService,
 		private readonly slugService: SlugService,
-		private readonly breadcrimbService: BreadcrumbService
+		private readonly breadcrimbService: BreadcrumbService,
+		private readonly promotionService: PromotionService
 	) {}
 
 	async getAllProducts(
@@ -199,7 +204,7 @@ export class ProductService {
 		if (product) {
 			this.sortProductAttribute(product)
 
-			return await this.getProductWithPromotion(product)
+			return await this.getProductWithPromotion(product, lang)
 		}
 	}
 
@@ -224,7 +229,10 @@ export class ProductService {
 
 		this.sortProductAttribute(product)
 
-		const productWithPromotion = await this.getProductWithPromotion(product)
+		const productWithPromotion = await this.getProductWithPromotion(
+			product,
+			lang
+		)
 
 		const variants = productWithPromotion.productVariants.map(v => ({
 			id: v.id,
@@ -311,12 +319,22 @@ export class ProductService {
 			}
 		})
 
+		const promotionTargets = await this.prisma.promotionTarget.findMany({
+			where: { type: 'PRODUCT', entityId: product.id },
+			include: { promotion: { include: { actions: true } } }
+		})
+
+		const promotions = promotionTargets.map(pt => pt.promotion)
+
+		const badges = generateBadges(promotions, product.createdAt, lang)
+
 		return {
 			name: product.translations[0]?.title,
 			description: product.translations[0]?.description || null,
 			images,
 			breadcrumbs,
 			seo: seo || [],
+			bages: badges || [],
 			category: product.category || null,
 			variants,
 			attributes,
@@ -479,16 +497,17 @@ export class ProductService {
 		}
 
 		const mapVariant = (
-			v: ProductVariantWithAttribute
+			v: (typeof product.productVariants)[number]
 		): ProductVariantDto => ({
 			stock: v.stock ?? undefined,
-			attributes: v.attributes?.map((a: ProductAttribute) => ({
-				attributeId: a.attributeId ?? undefined,
-				attributeValueId: a.attributeValueId ?? undefined,
-				valueText: a.valueText ?? undefined,
-				valueNumber: a.valueNumber ?? undefined,
-				valueBoolean: a.valueBoolean ?? undefined
-			})),
+
+			attributes: v.attributes
+				?.filter(a => a.productAttributeId)
+				.map(a => ({
+					attributeId: a.productAttributeId as string,
+					attributeValueId: a.attributeValueId
+				})),
+
 			prices: v.prices?.map(p => ({
 				currencyId: p.currencyId,
 				type: p.type,
@@ -667,8 +686,10 @@ export class ProductService {
 			this.sortProductAttribute(product)
 		})
 
-		const productsWithPromotions =
-			await this.getProductsWithPromotion(products)
+		const productsWithPromotions = await this.getProductsWithPromotion(
+			products,
+			lang
+		)
 
 		const data = productsWithPromotions.map(product => {
 			const prices = product.productVariants
@@ -723,7 +744,8 @@ export class ProductService {
 	}
 
 	private async getProductsWithPromotion(
-		products: ProductCatalogPayload[]
+		products: ProductCatalogPayload[],
+		lang: string = 'en'
 	): Promise<ProductCatalogWithPromotions[]> {
 		const productIds = products.map(p => p.id)
 
@@ -736,6 +758,19 @@ export class ProductService {
 				promotion: { include: { actions: true } }
 			}
 		})
+
+		const slugs = await this.prisma.slugCache.findMany({
+			where: {
+				entityId: { in: productIds },
+				entityType: 'PRODUCT'
+			},
+			select: {
+				entityId: true,
+				slug: true
+			}
+		})
+
+		const slugMap = new Map(slugs.map(s => [s.entityId, s]))
 
 		const promotionsByProductId = promotionTargets.reduce(
 			(acc, pt) => {
@@ -760,19 +795,36 @@ export class ProductService {
 							productPromotions
 						)
 
+					const variantPromotions = promotionsByProductId[variant.id]
+
+					const badges = generateBadges(
+						variantPromotions,
+						product.createdAt,
+						lang
+					)
+
 					return {
 						...variant,
 						basePrice,
 						finalPrice,
-						discount
+						discount,
+						badges
 					}
 				}
+			)
+
+			const badges = generateBadges(
+				productPromotions,
+				product.createdAt,
+				lang
 			)
 
 			return {
 				...product,
 				translations: product.translations,
-				productVariants: variants
+				productVariants: variants,
+				slugs: slugMap.get(product.id)?.slug || null,
+				badges: badges || []
 			}
 		})
 
@@ -782,7 +834,8 @@ export class ProductService {
 	}
 
 	async getProductWithPromotion<T extends ProductPayload>(
-		product: T
+		product: T,
+		lang: string = 'en'
 	): Promise<
 		T & { productVariants: typeof product.productVariants; media: Media[] }
 	> {
@@ -802,6 +855,12 @@ export class ProductService {
 			where: { entityId: product.id, entityType: 'PRODUCT' }
 		})
 
+		const badges = generateBadges(
+			productPromotions,
+			product.createdAt,
+			lang
+		)
+
 		const variants = product.productVariants.map(
 			(variant: ProductVariantPayload) => {
 				const basePrice = variant.prices?.[0]?.amount?.toNumber?.() ?? 0
@@ -811,11 +870,20 @@ export class ProductService {
 					productPromotions
 				)
 
+				const badges = getBadgesByEntity(
+					this.prisma,
+					variant.id,
+					'PRODUCT',
+					variant.createdAt,
+					lang
+				)
+
 				return {
 					...variant,
 					basePrice,
 					finalPrice,
-					discount
+					discount,
+					badges
 				}
 			}
 		)
@@ -823,7 +891,8 @@ export class ProductService {
 		const productWithPromotions = {
 			...product,
 			productVariants: variants,
-			seo
+			seo,
+			badges
 		}
 
 		const data = await this.findProductsWithMedia([productWithPromotions])
@@ -832,6 +901,7 @@ export class ProductService {
 			productVariants: typeof product.productVariants
 			media: Media[]
 			seo: Seo[]
+			bages: PromoBadge[]
 		}
 	}
 

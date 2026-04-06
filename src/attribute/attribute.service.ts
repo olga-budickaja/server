@@ -4,8 +4,11 @@ import {
 	NotFoundException
 } from '@nestjs/common'
 import { BreadcrumbService } from 'src/breadcrumb/breadcrumb.service'
+import { Attribute } from 'src/generated/prisma/client'
 import { MessagesService } from 'src/languages/messages/messages.service'
+import { mapLanguage } from 'src/languages/utils/map-language.util'
 import { PrismaService } from 'src/libs/prisma/prisma.service'
+import { PromotionService } from 'src/promotion/promotion.service'
 import { SlugService } from 'src/slug/slug.service'
 
 import {
@@ -25,6 +28,7 @@ export class AttributeService {
 		private readonly prisma: PrismaService,
 		private readonly messageService: MessagesService,
 		private readonly breadcrimbService: BreadcrumbService,
+		private readonly promotionService: PromotionService,
 		private readonly slugService: SlugService
 	) {}
 
@@ -36,10 +40,12 @@ export class AttributeService {
 	) {
 		const skip = (page - 1) * limit
 		await this.validateStore(storeId, lang)
+
 		const total = await this.prisma.attribute.count({
 			where: { storeId }
 		})
-		const data = await this.prisma.attribute.findMany({
+
+		const attributes = await this.prisma.attribute.findMany({
 			where: { storeId },
 			include: {
 				values: { orderBy: { order: 'asc' } },
@@ -50,6 +56,8 @@ export class AttributeService {
 			skip,
 			take: limit
 		})
+
+		const data = await this.findAttributesWithMedia(attributes, lang)
 
 		return {
 			data,
@@ -76,7 +84,7 @@ export class AttributeService {
 			}
 		})
 
-		return attributes
+		return await this.findAttributesWithMedia(attributes, lang)
 	}
 
 	async getById(attributeId: string, storeId: string, lang: string = 'en') {
@@ -96,11 +104,25 @@ export class AttributeService {
 			)
 		}
 
+		const breadcrumbs = await this.breadcrimbService.getBreadcrumbs(
+			'ATTRIBUTE',
+			attributeId,
+			'ATTRIBUTE',
+			lang
+		)
+
 		const seo = await this.prisma.seo.findMany({
 			where: { entityId: attribute.id, entityType: 'ATTRIBUTE' }
 		})
 
-		return { ...attribute, seo }
+		const media = await this.prisma.media.findMany({
+			where: {
+				objectId: attribute.id,
+				objectType: 'ATTRIBUTE'
+			}
+		})
+
+		return { ...attribute, seo, breadcrumbs, media }
 	}
 
 	async create(
@@ -256,103 +278,7 @@ export class AttributeService {
 						}
 					: undefined
 			}))
-		// const valueUpsertsForExisting = dtoValues
-		// 	.map(v => {
-		// 		const existingValue = attributeValues.find(
-		// 			val => val.value === v.value
-		// 		)
-		// 		if (!existingValue) return null
 
-		// 		const translationsUpsert = v.translations?.map(t => ({
-		// 			where: {
-		// 				attributeValueId_language: {
-		// 					attributeValueId: existingValue.id,
-		// 					language: t.language
-		// 				}
-		// 			},
-		// 			update: { label: t.label },
-		// 			create: { language: t.language, label: t.label }
-		// 		}))
-
-		// 		return {
-		// 			where: { id: existingValue.id },
-		// 			update: {
-		// 				value: v.value,
-		// 				order: v.order ?? 1,
-		// 				translations: translationsUpsert
-		// 					? { upsert: translationsUpsert }
-		// 					: undefined
-		// 			},
-		// 			create: {
-		// 				value: v.value,
-		// 				order: v.order ?? 1,
-		// 				translations: v.translations
-		// 					? {
-		// 							create: v.translations.map(t => ({
-		// 								language: t.language,
-		// 								label: t.label
-		// 							}))
-		// 						}
-		// 					: undefined
-		// 			}
-		// 		}
-		// 	})
-		// 	.filter(
-		// 		Boolean
-		// 	) as Prisma.AttributeValueUpsertWithWhereUniqueWithoutAttributeInput[]
-
-		// const valueCreatesForNew = dtoValues
-		// 	.filter(
-		// 		v =>
-		// 			!attributeValues.some(
-		// 				val =>
-		// 					val.value === v.value &&
-		// 					(!v.translations ||
-		// 						v.translations.every(dtoTrans =>
-		// 							val.translations.some(
-		// 								dbTrans =>
-		// 									dbTrans.language ===
-		// 										dtoTrans.language &&
-		// 									dbTrans.label === dtoTrans.label
-		// 							)
-		// 						))
-		// 			)
-		// 	)
-		// 	.map(v => ({
-		// 		value: v.value,
-		// 		order: v.order ?? 1,
-		// 		translations: v.translations
-		// 			? {
-		// 					create: v.translations.map(t => ({
-		// 						language: t.language,
-		// 						label: t.label
-		// 					}))
-		// 				}
-		// 			: undefined
-		// 	}))
-
-		// const valuesData: {
-		// 	upsert?: Prisma.AttributeValueUpsertWithWhereUniqueWithoutAttributeInput[]
-		// 	create?: Prisma.AttributeValueCreateWithoutAttributeInput[]
-		// } = {}
-
-		// if (valueUpsertsForExisting.length) {
-		// 	valuesData.upsert = valueUpsertsForExisting
-		// }
-
-		// if (valueCreatesForNew.length) {
-		// 	valuesData.create = valueCreatesForNew
-		// }
-
-		// const data: Prisma.AttributeUpdateInput = {
-		// 	type: dto.type ?? attribute.type,
-		// 	isFilterable: dto.isFilterable ?? attribute.isFilterable,
-		// 	isRequired: dto.isRequired ?? attribute.isRequired,
-		// 	...(translationUpserts?.length && {
-		// 		translations: { upsert: translationUpserts }
-		// 	}),
-		// 	...(Object.keys(valuesData).length && { values: valuesData })
-		// }
 		return await this.prisma.$transaction(async prisma => {
 			if (valuesToDelete.length) {
 				await prisma.attributeValue.deleteMany({
@@ -475,6 +401,45 @@ export class AttributeService {
 				attributeId
 			}
 		})
+	}
+
+	private async findAttributesWithMedia(
+		attributes: Attribute[],
+		lang: string
+	) {
+		const attributeIds = attributes.map(s => s.id)
+		const media = await this.prisma.media.findMany({
+			where: {
+				objectId: { in: attributeIds },
+				objectType: 'ATTRIBUTE'
+			}
+		})
+
+		const previewMap = new Map(media.map(m => [m.objectId, m]))
+
+		const slugs = await this.prisma.slugCache.findMany({
+			where: {
+				entityId: { in: attributeIds },
+				entityType: 'ATTRIBUTE',
+				language: mapLanguage(lang)
+			},
+			select: {
+				entityId: true,
+				slug: true
+			}
+		})
+
+		const slugMap = new Map(slugs.map(s => [s.entityId, s]))
+
+		const attributesWithMedia = attributes.map(attribute => {
+			return {
+				...attribute,
+				preview: previewMap.get(attribute.id) ?? null,
+				slug: slugMap.get(attribute.id) ?? null
+			}
+		})
+
+		return attributesWithMedia
 	}
 
 	private async validateStore(storeId: string, lang: string) {

@@ -1,8 +1,14 @@
+/* eslint-disable @typescript-eslint/no-unused-vars */
 import { Injectable, NotFoundException } from '@nestjs/common'
-import { PrismaService } from 'prisma.service'
-import { Media, Prisma } from 'src/generated/prisma/client'
+import {
+	Media,
+	Prisma,
+	Slug,
+	SlugEntityType
+} from 'src/generated/prisma/client'
 import { MessagesService } from 'src/languages/messages/messages.service'
 import { mapLanguage } from 'src/languages/utils/map-language.util'
+import { PrismaService } from 'src/libs/prisma/prisma.service'
 import { MediaService } from 'src/media/media.service'
 import { SlugService } from 'src/slug/slug.service'
 import { StoreService } from 'src/store/store.service'
@@ -13,12 +19,17 @@ import {
 	PromotionActionDto,
 	PromotionDto,
 	TargetDto,
-	TranslationDto,
 	UpdatePromotionDto
 } from './dto/promotion.dto'
 import { promotionAdminInclude } from './includes/promotion-admin.include'
 import { promotionCatalogInclude } from './includes/promotion-catalog.include'
 import { promotionUserInclude } from './includes/promotion-user.include copy'
+import {
+	EntityCreateInput,
+	EntityDto,
+	EntityModel,
+	EntityUpdateInput
+} from './types/entity.type'
 import { SortBy, SortOrder } from './types/sorts.type'
 
 @Injectable()
@@ -126,6 +137,49 @@ export class PromotionService {
 		)
 
 		return this.promotionsWithMedia([...promotions.data])
+	}
+
+	async getBadgesForEntity(
+		storeId: string,
+		entityId: string,
+		lang: string = 'en',
+		limit = 3
+	) {
+		await this.storeService.validateStore(storeId, lang)
+
+		const now = new Date()
+		const promotions = await this.prisma.promotion.findMany({
+			where: {
+				storeId,
+				isActive: true,
+				startsAt: { lte: now },
+				OR: [{ endsAt: null }, { endsAt: { gte: now } }],
+				targets: {
+					some: { entityId }
+				}
+			},
+			select: {
+				id: true,
+				type: true,
+				priority: true,
+				translations: {
+					where: { language: mapLanguage(lang) },
+					select: { title: true, description: true }
+				}
+			},
+			orderBy: { priority: 'desc' },
+			take: limit
+		})
+
+		const promotionWithMedia = await this.promotionsWithMedia(promotions)
+
+		return promotionWithMedia.map(promo => ({
+			id: promo.id,
+			type: promo.type,
+			medias: promo.media,
+			title: promo.translations[0]?.title || '',
+			description: promo.translations[0]?.description || ''
+		}))
 	}
 
 	async getByIdForAdmin(
@@ -330,40 +384,90 @@ export class PromotionService {
 			dto
 
 		await this.storeService.validateStoreByCreateEdit(storeId, userId, lang)
-
 		const cleanData = removeUndefined(promotionData)
 
-		if (Object.keys(cleanData).length) {
-			await this.prisma.promotion.update({
+		return this.prisma.$transaction(async tx => {
+			if (Object.keys(cleanData).length) {
+				await tx.promotion.update({
+					where: { id: promotionId },
+					data: cleanData
+				})
+			}
+
+			if (Object.keys(promotionData).length) {
+				await tx.promotion.update({
+					where: { id: promotionId },
+					data: { ...promotionData }
+				})
+			}
+
+			if (translations?.length) {
+				for (const t of translations) {
+					await tx.promotionTranslation.upsert({
+						where: {
+							promotionId_language: {
+								promotionId,
+								language: t.language
+							}
+						},
+						update: { title: t.title, description: t.description },
+						create: {
+							promotionId,
+							storeId,
+							language: t.language,
+							title: t.title,
+							description: t.description
+						}
+					})
+				}
+			}
+
+			if (conditions?.length) {
+				await this.upsertEntities(
+					promotionId,
+					conditions as (ConditionDto & { id?: string })[],
+					'promotionCondition',
+					c => ({
+						type: c.type,
+						operator: c.operator,
+						value: c.value
+							? JSON.stringify(c.value)
+							: Prisma.JsonNull
+					})
+				)
+			}
+
+			if (actions?.length) {
+				await this.upsertEntities(
+					promotionId,
+					actions as (PromotionActionDto & { id?: string })[],
+					'promotionAction',
+					a => ({
+						type: a.type,
+						value: a.value
+							? JSON.stringify(a.value)
+							: Prisma.JsonNull
+					})
+				)
+			}
+
+			if (targets?.length) {
+				await this.upsertEntities(
+					promotionId,
+					targets as (TargetDto & { id?: string })[],
+					'promotionTarget',
+					t => ({
+						type: t.type,
+						role: t.role,
+						entityId: t.entityId as string
+					})
+				)
+			}
+
+			return tx.promotion.findUniqueOrThrow({
 				where: { id: promotionId },
-				data: cleanData
+				include: promotionCatalogInclude(lang)
 			})
-		}
-
-		if (Object.keys(promotionData).length) {
-			await this.prisma.promotion.update({
-				where: { id: promotionId },
-				data: { ...promotionData }
-			})
-		}
-
-		if (translations)
-			await this.upsertTranslations(promotionId, storeId, translations)
-		if (conditions) {
-			await this.updateConditions(promotionId, conditions)
-		}
-
-		if (actions) {
-			await this.updateActions(promotionId, actions)
-		}
-
-		if (targets) {
-			await this.updateTargets(promotionId, targets)
-		}
-
-		return this.prisma.promotion.findUniqueOrThrow({
-			where: { id: promotionId },
-			include: promotionCatalogInclude(lang)
 		})
 	}
 
@@ -500,85 +604,147 @@ export class PromotionService {
 		}))
 	}
 
-	private async upsertTranslations(
+	private async upsertEntities<T extends EntityModel>(
 		promotionId: string,
-		storeId: string,
-		translations: TranslationDto[]
-	) {
-		if (!translations?.length) return
-		for (let i = 0; i < translations.length; i++) {
-			const t = translations[i]
-			await this.prisma.promotionTranslation.upsert({
-				where: {
-					promotionId_language: { promotionId, language: t.language }
-				},
-				update: { title: t.title, description: t.description },
-				create: {
+		entities: EntityDto<T> | EntityDto<T>[],
+		model: T,
+		mapData: (
+			entity: EntityDto<T>
+		) => EntityCreateInput<T> | EntityUpdateInput<T>
+	): Promise<void> {
+		const entitiesArray = Array.isArray(entities) ? entities : [entities]
+		if (!entitiesArray?.length) return
+
+		const existingIds = await this.getExistingEntityIds(promotionId, model)
+		const sentIds = entitiesArray.filter(e => e.id).map(e => e.id)
+		const idsToDelete = existingIds.filter(id => !sentIds.includes(id))
+
+		if (idsToDelete.length) {
+			await this.deleteEntities(model, idsToDelete)
+		}
+
+		for (const entity of entitiesArray) {
+			const data = mapData(entity)
+			if (entity.id) {
+				await this.updateEntity(
+					model,
+					entity.id,
+					data as EntityUpdateInput<T>
+				)
+			} else {
+				await this.createEntity(
+					model,
 					promotionId,
-					storeId,
-					language: t.language,
-					title: t.title,
-					description: t.description
-				}
+					data as EntityCreateInput<T>
+				)
+			}
+		}
+	}
+
+	private async getExistingEntityIds(
+		promotionId: string,
+		model: 'promotionCondition' | 'promotionAction' | 'promotionTarget'
+	): Promise<string[]> {
+		switch (model) {
+			case 'promotionCondition':
+				return (
+					await this.prisma.promotionCondition.findMany({
+						where: { promotionId },
+						select: { id: true }
+					})
+				).map(e => e.id)
+			case 'promotionAction':
+				return (
+					await this.prisma.promotionAction.findMany({
+						where: { promotionId },
+						select: { id: true }
+					})
+				).map(e => e.id)
+			case 'promotionTarget':
+				return (
+					await this.prisma.promotionTarget.findMany({
+						where: { promotionId },
+						select: { id: true }
+					})
+				).map(e => e.id)
+		}
+	}
+
+	private async deleteEntities(
+		model: 'promotionCondition' | 'promotionAction' | 'promotionTarget',
+		ids: string[]
+	): Promise<void> {
+		switch (model) {
+			case 'promotionCondition':
+				await this.prisma.promotionCondition.deleteMany({
+					where: { id: { in: ids } }
+				})
+				break
+			case 'promotionAction':
+				await this.prisma.promotionAction.deleteMany({
+					where: { id: { in: ids } }
+				})
+				break
+			case 'promotionTarget':
+				await this.prisma.promotionTarget.deleteMany({
+					where: { id: { in: ids } }
+				})
+				break
+		}
+	}
+
+	private async updateEntity(
+		model: EntityModel,
+		id: string,
+		data:
+			| Prisma.PromotionConditionUpdateInput
+			| Prisma.PromotionActionUpdateInput
+			| Prisma.PromotionTargetUpdateInput
+	): Promise<void> {
+		if (model === 'promotionCondition') {
+			await this.prisma.promotionCondition.update({
+				where: { id },
+				data: data as Prisma.PromotionConditionUpdateInput
+			})
+		} else if (model === 'promotionAction') {
+			await this.prisma.promotionAction.update({
+				where: { id },
+				data: data as Prisma.PromotionActionUpdateInput
+			})
+		} else if (model === 'promotionTarget') {
+			await this.prisma.promotionTarget.update({
+				where: { id },
+				data: data as Prisma.PromotionTargetUpdateInput
 			})
 		}
 	}
 
-	private async updateConditions(
+	private async createEntity(
+		model: EntityModel,
 		promotionId: string,
-		conditions: ConditionDto[]
-	) {
-		if (!conditions?.length) return
-
-		await this.prisma.promotionCondition.deleteMany({
-			where: { promotionId }
-		})
-
-		await this.prisma.promotionCondition.createMany({
-			data: conditions.map(c => ({
-				promotionId,
-				type: c.type,
-				operator: c.operator,
-				value: c.value ? JSON.stringify(c.value) : Prisma.JsonNull
-			}))
-		})
-	}
-
-	private async updateActions(
-		promotionId: string,
-		actions: PromotionActionDto[]
-	) {
-		if (!actions?.length) return
-
-		await this.prisma.promotionAction.deleteMany({
-			where: { promotionId }
-		})
-
-		await this.prisma.promotionAction.createMany({
-			data: actions.map(a => ({
-				promotionId,
-				type: a.type,
-				value: a.value ? JSON.stringify(a.value) : Prisma.JsonNull
-			}))
-		})
-	}
-
-	private async updateTargets(promotionId: string, targets: TargetDto[]) {
-		if (!targets?.length) return
-
-		await this.prisma.promotionTarget.deleteMany({
-			where: { promotionId }
-		})
-
-		await this.prisma.promotionTarget.createMany({
-			data: targets
-				.filter(t => t.entityId !== undefined)
-				.map(t => ({
-					promotionId,
-					type: t.type,
-					role: t.role,
-					entityId: t.entityId as string
-				}))
-		})
+		data:
+			| Prisma.PromotionConditionUncheckedCreateInput
+			| Prisma.PromotionActionUncheckedCreateInput
+			| Prisma.PromotionTargetUncheckedCreateInput
+	): Promise<void> {
+		if (model === 'promotionCondition') {
+			const { promotionId: __, ...rest } =
+				data as Prisma.PromotionConditionUncheckedCreateInput
+			await this.prisma.promotionCondition.create({
+				data: { promotionId, ...rest }
+			})
+		} else if (model === 'promotionAction') {
+			const { promotionId: __, ...rest } =
+				data as Prisma.PromotionActionUncheckedCreateInput
+			await this.prisma.promotionAction.create({
+				data: { promotionId, ...rest }
+			})
+		} else if (model === 'promotionTarget') {
+			const { promotionId: __, ...rest } =
+				data as Prisma.PromotionTargetUncheckedCreateInput
+			await this.prisma.promotionTarget.create({
+				data: { promotionId, ...rest }
+			})
+		}
 	}
 }

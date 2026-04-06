@@ -427,7 +427,7 @@ model PromotionTranslation {
 model PromotionCondition {
   id          String            @id @default(cuid())
   promotionId String            @map("promotion_id")
-  type        ConditionType
+  type        PromotionEntityType
   operator    ConditionOperator
   value       Json
   promotion   Promotion         @relation(fields: [promotionId], references: [id], onDelete: Cascade)
@@ -440,7 +440,7 @@ model PromotionCondition {
 model PromotionTarget {
   id          String              @id @default(cuid())
   promotionId String              @map("promotion_id")
-  type        PromotionTargetType
+  type        PromotionEntityType
   role        PromotionTargetRole
   entityId    String              @map("entity_id")
   promotion   Promotion           @relation(fields: [promotionId], references: [id], onDelete: Cascade)
@@ -884,18 +884,12 @@ enum PriceType {
   SPECIAL
 }
 
-enum ConditionType {
+enum PromotionEntityType {
   PRODUCT
   VARIANT
   CATEGORY
   CART_TOTAL
   QUANTITY
-}
-
-enum PromotionTargetType {
-  PRODUCT
-  VARIANT
-  CATEGORY
 }
 
 enum ConditionOperator {
@@ -918,6 +912,7 @@ enum ObjectType {
   STORE
   PRODUCT
   PROMOTION
+  ATTRIBUTE
   BUNDLE
   CATEGORY
   COLOR

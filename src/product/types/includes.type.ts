@@ -1,4 +1,4 @@
-import { Media, Prisma, ProductAttribute } from 'src/generated/prisma/client'
+import { Media, Prisma } from 'src/generated/prisma/client'
 
 import { productAdminInclude } from '../includes/product-admin.include'
 import { productBreadcrumbsInclude } from '../includes/product-breadcrumbs.include'
@@ -38,7 +38,7 @@ export type ProductVariantPayload =
 	| UserProductPayload['productVariants'][number]
 
 export type ProductVariantWithAttribute = ProductVariantPayload & {
-	attributes: ProductAttribute[]
+	attributes: ProductVariantPayload['attributes']
 }
 
 export type AdminProductWithPromotions = AdminProductPayload & {

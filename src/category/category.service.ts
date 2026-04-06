@@ -17,6 +17,7 @@ import { PrismaService } from 'src/libs/prisma/prisma.service'
 import { MediaService } from 'src/media/media.service'
 import { SlugService } from 'src/slug/slug.service'
 import { StoreService } from 'src/store/store.service'
+import { getBadgesByEntity } from 'src/utils/promotion-bage.util'
 
 import { CreateCategoryDto, UpdateCategoryDto } from './dto/create-category.dto'
 import { ReorderCategoryDto } from './dto/reorder-category.dto'
@@ -108,7 +109,15 @@ export class CategoryService {
 			where: { entityId: category.id, entityType: 'CATEGORY' }
 		})
 
-		return { ...category, medias, seo }
+		const badges = getBadgesByEntity(
+			this.prisma,
+			category.id,
+			'CATEGORY',
+			category.createdAt,
+			lang
+		)
+
+		return { ...category, medias, seo, badges }
 	}
 
 	async getByIdForFrontend(
@@ -157,11 +166,20 @@ export class CategoryService {
 			}
 		})
 
+		const badges = getBadgesByEntity(
+			this.prisma,
+			category.id,
+			'CATEGORY',
+			category.createdAt,
+			lang
+		)
+
 		return {
 			...category,
 			breadcrumbs,
 			translation,
-			seo
+			seo,
+			badges
 		}
 	}
 
@@ -377,11 +395,24 @@ export class CategoryService {
 
 		const slugMap = new Map(slugs.map(s => [s.entityId, s]))
 
-		return categories.map(category => ({
-			...category,
-			preview: previewMap.get(category.id) ?? null,
-			slug: slugMap.get(category.id) ?? null
-		}))
+		const categoriesWithPromotions = categories.map(category => {
+			const badges = getBadgesByEntity(
+				this.prisma,
+				category.id,
+				'CATEGORY',
+				category.createdAt,
+				lang
+			)
+
+			return {
+				...category,
+				preview: previewMap.get(category.id) ?? null,
+				slug: slugMap.get(category.id) ?? null,
+				badges
+			}
+		})
+
+		return categoriesWithPromotions
 	}
 
 	private buildTree(

@@ -1,5 +1,5 @@
 import { PartialType } from '@nestjs/mapped-types'
-import { Type } from 'class-transformer/types/decorators/type.decorator'
+import { Type } from 'class-transformer'
 import {
 	IsArray,
 	IsBoolean,
@@ -13,20 +13,19 @@ import {
 import {
 	ActionType,
 	ConditionOperator,
-	ConditionType,
 	EnumLanguage,
+	PromotionEntityType,
 	PromotionTargetRole,
-	PromotionTargetType,
 	PromotionType
 } from 'src/generated/prisma/browser'
 
 export class TranslationDto {
 	@IsEnum(EnumLanguage)
-	language: EnumLanguage
+	language!: EnumLanguage
 
 	@IsOptional()
 	@IsString()
-	title: string
+	title!: string
 
 	@IsOptional()
 	@IsString()
@@ -60,8 +59,8 @@ export class ConditionValueJsonDto {
 	ids?: string[]
 }
 export class ConditionDto {
-	@IsEnum(ConditionType)
-	type: ConditionType
+	@IsEnum(PromotionEntityType)
+	type!: PromotionEntityType
 
 	@IsEnum(ConditionOperator)
 	operator: ConditionOperator = ConditionOperator.EQ
@@ -73,11 +72,11 @@ export class ConditionDto {
 }
 
 export class TargetDto {
-	@IsEnum(PromotionTargetType)
-	type: PromotionTargetType
+	@IsEnum(PromotionEntityType)
+	type!: PromotionEntityType
 
 	@IsEnum(PromotionTargetRole)
-	role: PromotionTargetRole
+	role!: PromotionTargetRole
 
 	@IsOptional()
 	@IsString()
@@ -113,7 +112,7 @@ export class ActionValueJsonDto {
 
 export class PromotionActionDto {
 	@IsEnum(ActionType)
-	type: ActionType
+	type!: ActionType
 
 	@IsOptional()
 	@ValidateNested()
@@ -123,7 +122,7 @@ export class PromotionActionDto {
 
 export class PromotionDto {
 	@IsEnum(PromotionType)
-	type: PromotionType
+	type!: PromotionType
 
 	@IsOptional()
 	@IsNumber()
@@ -138,7 +137,7 @@ export class PromotionDto {
 	stackable: boolean = true
 
 	@IsDateString()
-	startsAt: string
+	startsAt!: string
 
 	@IsOptional()
 	@IsDateString()
@@ -147,22 +146,22 @@ export class PromotionDto {
 	@IsArray()
 	@ValidateNested({ each: true })
 	@Type(() => TranslationDto)
-	translations: TranslationDto[]
+	translations!: TranslationDto[]
 
 	@IsArray()
 	@ValidateNested({ each: true })
 	@Type(() => ConditionDto)
-	conditions: ConditionDto[]
+	conditions!: ConditionDto[]
 
 	@IsArray()
 	@ValidateNested({ each: true })
 	@Type(() => PromotionActionDto)
-	actions: PromotionActionDto[]
+	actions!: PromotionActionDto[]
 
 	@IsArray()
 	@ValidateNested({ each: true })
 	@Type(() => TargetDto)
-	targets: TargetDto[]
+	targets!: TargetDto[]
 }
 
 export class UpdatePromotionDto extends PartialType(PromotionDto) {}
