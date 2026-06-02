@@ -1,11 +1,6 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
 import { Injectable, NotFoundException } from '@nestjs/common'
-import {
-	Media,
-	Prisma,
-	Slug,
-	SlugEntityType
-} from 'src/generated/prisma/client'
+import { Media, Prisma } from 'src/generated/prisma/client'
 import { MessagesService } from 'src/languages/messages/messages.service'
 import { mapLanguage } from 'src/languages/utils/map-language.util'
 import { PrismaService } from 'src/libs/prisma/prisma.service'
@@ -394,75 +389,70 @@ export class PromotionService {
 				})
 			}
 
-			if (Object.keys(promotionData).length) {
-				await tx.promotion.update({
-					where: { id: promotionId },
-					data: { ...promotionData }
-				})
-			}
-
 			if (translations?.length) {
-				for (const t of translations) {
-					await tx.promotionTranslation.upsert({
-						where: {
-							promotionId_language: {
+				await Promise.all(
+					translations.map(t =>
+						tx.promotionTranslation.upsert({
+							where: {
+								promotionId_language: {
+									promotionId,
+									language: t.language
+								}
+							},
+							update: { title: t.title, description: t.description },
+							create: {
 								promotionId,
-								language: t.language
+								storeId,
+								language: t.language,
+								title: t.title,
+								description: t.description
 							}
-						},
-						update: { title: t.title, description: t.description },
-						create: {
+						})
+					)
+				)
+			}
+
+			await Promise.all([
+				conditions?.length
+					? this.upsertEntities(
 							promotionId,
-							storeId,
-							language: t.language,
-							title: t.title,
-							description: t.description
-						}
-					})
-				}
-			}
-
-			if (conditions?.length) {
-				await this.upsertEntities(
-					promotionId,
-					conditions as (ConditionDto & { id?: string })[],
-					'promotionCondition',
-					c => ({
-						type: c.type,
-						operator: c.operator,
-						value: c.value
-							? JSON.stringify(c.value)
-							: Prisma.JsonNull
-					})
-				)
-			}
-
-			if (actions?.length) {
-				await this.upsertEntities(
-					promotionId,
-					actions as (PromotionActionDto & { id?: string })[],
-					'promotionAction',
-					a => ({
-						type: a.type,
-						value: a.value
-							? JSON.stringify(a.value)
-							: Prisma.JsonNull
-					})
-				)
-			}
-
-			if (targets?.length) {
-				await this.upsertEntities(
-					promotionId,
-					targets as (TargetDto & { id?: string })[],
-					'promotionTarget',
-					t => ({
-						type: t.type,
-						role: t.role,
-						entityId: t.entityId as string
-					})
-				)
-			}
+							conditions as (ConditionDto & { id?: string })[],
+							'promotionCondition',
+							c => ({
+								type: c.type,
+								operator: c.operator,
+								value: c.value
+									? JSON.stringify(c.value)
+									: Prisma.JsonNull
+							})
+						)
+					: Promise.resolve(),
+				actions?.length
+					? this.upsertEntities(
+							promotionId,
+							actions as (PromotionActionDto & { id?: string })[],
+							'promotionAction',
+							a => ({
+								type: a.type,
+								value: a.value
+									? JSON.stringify(a.value)
+									: Prisma.JsonNull
+							})
+						)
+					: Promise.resolve(),
+				targets?.length
+					? this.upsertEntities(
+							promotionId,
+							targets as (TargetDto & { id?: string })[],
+							'promotionTarget',
+							t => ({
+								type: t.type,
+								role: t.role,
+								entityId: t.entityId as string
+							})
+						)
+					: Promise.resolve()
+			])
 
 			return tx.promotion.findUniqueOrThrow({
 				where: { id: promotionId },
@@ -623,22 +613,23 @@ export class PromotionService {
 			await this.deleteEntities(model, idsToDelete)
 		}
 
-		for (const entity of entitiesArray) {
-			const data = mapData(entity)
-			if (entity.id) {
-				await this.updateEntity(
-					model,
-					entity.id,
-					data as EntityUpdateInput<T>
-				)
-			} else {
-				await this.createEntity(
+		await Promise.all(
+			entitiesArray.map(entity => {
+				const data = mapData(entity)
+				if (entity.id) {
+					return this.updateEntity(
+						model,
+						entity.id,
+						data as EntityUpdateInput<T>
+					)
+				}
+				return this.createEntity(
 					model,
 					promotionId,
 					data as EntityCreateInput<T>
 				)
-			}
-		}
+			})
+		)
 	}
 
 	private async getExistingEntityIds(

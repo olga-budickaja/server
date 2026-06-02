@@ -96,7 +96,6 @@ export class GeminiService {
 			model: GEMINI_MODEL
 		})
 		const result = await model.generateContent(prompt)
-		console.log('GEMINI RAW:', result)
 		return result.response.text()
 	}
 

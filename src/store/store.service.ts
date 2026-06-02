@@ -7,18 +7,22 @@ import { Prisma } from 'src/generated/prisma/client'
 import { EnumUserRole } from 'src/generated/prisma/enums'
 import { MessagesService } from 'src/languages/messages/messages.service'
 import { PrismaService } from 'src/libs/prisma/prisma.service'
+import { RedisService } from 'src/libs/redis/redis.service'
 import { MediaService } from 'src/media/media.service'
 
 import { CreateStoreDto } from './dto/create-store.dto'
 import { RemoveStoreStaffDto } from './dto/remove-store-staff.dto'
 import { UpdateStoreDto } from './dto/update-store.dto'
 
+const STORE_CACHE_TTL = 60
+
 @Injectable()
 export class StoreService {
 	constructor(
 		private prisma: PrismaService,
 		private readonly messageService: MessagesService,
-		private readonly mediaService: MediaService
+		private readonly mediaService: MediaService,
+		private readonly redis: RedisService
 	) {}
 
 	async getAll(userId: string, page = 1, limit = 10) {
@@ -257,6 +261,7 @@ export class StoreService {
 			}
 		})
 
+		await this.invalidateStoreCache(storeId)
 		return updatedStore
 	}
 
@@ -278,10 +283,12 @@ export class StoreService {
 			userId: id
 		}))
 
-		return this.prisma.storeStaff.createMany({
+		const result = await this.prisma.storeStaff.createMany({
 			data: createData,
 			skipDuplicates: true
 		})
+		await this.invalidateStoreCache(storeId)
+		return result
 	}
 
 	async removeStaff(
@@ -291,12 +298,14 @@ export class StoreService {
 		lang: string
 	) {
 		await this.getById(storeId, userId, lang)
-		return this.prisma.storeStaff.deleteMany({
+		const result = await this.prisma.storeStaff.deleteMany({
 			where: {
 				storeId,
 				userId: { in: dto.userIds }
 			}
 		})
+		await this.invalidateStoreCache(storeId)
+		return result
 	}
 
 	async delete(storeId: string, ownerId: string, lang: string) {
@@ -304,19 +313,22 @@ export class StoreService {
 
 		await this.mediaService.deleteByObjectId(storeId)
 
-		return this.prisma.store.delete({
+		const result = await this.prisma.store.delete({
 			where: { id: storeId, ownerId }
 		})
+		await this.invalidateStoreCache(storeId)
+		return result
 	}
 
 	async validateStore(storeId: string, lang: string) {
-		const store = await this.prisma.store.findUnique({
-			where: { id: storeId },
-			include: {
-				staffs: true,
-				translations: true
-			}
-		})
+		const cacheKey = `store:${storeId}`
+		const cached = await this.redis.getJSON<
+			Awaited<ReturnType<typeof this.fetchStoreForValidation>>
+		>(cacheKey)
+
+		if (cached) return cached
+
+		const store = await this.fetchStoreForValidation(storeId)
 
 		if (!store) {
 			throw new NotFoundException(
@@ -324,7 +336,19 @@ export class StoreService {
 			)
 		}
 
+		await this.redis.setJSON(cacheKey, store, STORE_CACHE_TTL)
 		return store
+	}
+
+	private async fetchStoreForValidation(storeId: string) {
+		return this.prisma.store.findUnique({
+			where: { id: storeId },
+			include: { staffs: true, translations: true }
+		})
+	}
+
+	private invalidateStoreCache(storeId: string) {
+		return this.redis.del(`store:${storeId}`)
 	}
 
 	async validateStoreByCreateEdit(

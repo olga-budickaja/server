@@ -20,30 +20,32 @@ export class ColorService {
 	async getByStoreId(storeId: string, lang: string, page = 1, limit = 10) {
 		await this.storeService.validateStore(storeId, lang)
 		const skip = (page - 1) * limit
-		const colors = await this.prisma.color.findMany({
-			where: { storeId },
-			skip,
-			take: limit,
-			orderBy: { createdAt: 'desc' }
-		})
+
+		const [colors, total] = await Promise.all([
+			this.prisma.color.findMany({
+				where: { storeId },
+				skip,
+				take: limit,
+				orderBy: { createdAt: 'desc' }
+			}),
+			this.prisma.color.count({ where: { storeId } })
+		])
 
 		const colorIds = colors.map(s => s.id)
 
-		const media = await this.prisma.media.findFirst({
+		const mediaList = await this.prisma.media.findMany({
 			where: {
 				objectId: { in: colorIds },
 				objectType: 'COLOR'
 			}
 		})
 
+		const mediaMap = new Map(mediaList.map(m => [m.objectId, m]))
+
 		const colorsWithPreview = colors.map(color => ({
 			...color,
-			preview: media ?? null
+			preview: mediaMap.get(color.id) ?? null
 		}))
-
-		const total = await this.prisma.color.count({
-			where: { storeId }
-		})
 
 		return {
 			data: colorsWithPreview,
